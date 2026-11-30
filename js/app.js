@@ -629,7 +629,7 @@
     dfLogo: () => { state.logo = { src: NL.DF_LOGO, alt: 'The Digital Futurist logo', credit: '' }; save(); renderStage(); },
     setLogoPlace: el => { state.style.logoPlace = el.dataset.v; save(); syncPressed('setLogoPlace', 'v', el.dataset.v); schedulePreview(); },
     undo: () => undo(), redo: () => redo(),
-    shortcuts: (el, e) => { if (e) e.preventDefault(); modal('Keyboard shortcuts', '<table class="tbl"><tbody>' + [['Ctrl or Cmd + Z', 'Undo'], ['Ctrl or Cmd + Shift + Z, or Ctrl + Y', 'Redo'], ['Alt + Right / Left arrow', 'Next or previous stage'], ['Ctrl or Cmd + S', 'Save project file'], ['?', 'Show this list']].map(r => '<tr><td><b>' + r[0] + '</b></td><td style="text-align:left">' + r[1] + '</td></tr>').join('') + '</tbody></table><p class="small muted" style="margin-top:10px">Undo and redo work when you are not typing in a field; inside a field the browser\'s own undo applies.</p>'); },
+    shortcuts: (el, e) => { if (e) e.preventDefault(); modal('Keyboard shortcuts', '<table class="tbl"><tbody>' + [['Ctrl or Cmd + Z', 'Undo'], ['Ctrl or Cmd + Y', 'Redo'], ['Alt + Right / Left arrow', 'Next or previous stage'], ['Ctrl or Cmd + S', 'Save project file'], ['?', 'Show this list']].map(r => '<tr><td><b>' + r[0] + '</b></td><td style="text-align:left">' + r[1] + '</td></tr>').join('') + '</tbody></table><p class="small muted" style="margin-top:10px">Undo and redo work when you are not typing in a field; inside a field the browser\'s own undo applies.</p>'); },
     fullPreview: () => {
       const html = NL.render(state, { editable: false, preview: true, assetBase: assetBase(), previewName: previewName() });
       try { const url = URL.createObjectURL(new Blob([html], { type: 'text/html' })); const a = document.createElement('a'); a.href = url; a.target = '_blank'; a.rel = 'noopener'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 60000); }
@@ -847,7 +847,7 @@
     const mod = e.ctrlKey || e.metaKey;
     if (mod && e.key.toLowerCase() === 's') { e.preventDefault(); A.dlJson(); return; }
     if (typing) return;
-    if (mod && e.key.toLowerCase() === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); }
+    if (mod && !e.shiftKey && e.key.toLowerCase() === 'z') { e.preventDefault(); undo(); }
     else if (mod && e.key.toLowerCase() === 'y') { e.preventDefault(); redo(); }
     else if (e.altKey && e.key === 'ArrowRight') { e.preventDefault(); if (state.stage < LAST) go(state.stage + 1); }
     else if (e.altKey && e.key === 'ArrowLeft') { e.preventDefault(); if (state.stage > 1) go(state.stage - 1); }

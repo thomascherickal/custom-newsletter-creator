@@ -18,7 +18,7 @@ By [The Digital Futurist](https://thedigitalfuturist.com) - [thomascherickal.com
 - The Digital Futurist logo in the header
 - Dark mode (default) and a light-grey light mode, switched from the header
 - Appearance panel: 8 colour presets, or pick your own primary, secondary, success, link and background colours. Light mode automatically uses darker shades so text stays readable
-- Undo and redo (Ctrl or Cmd + Z, Ctrl or Cmd + Shift + Z), Alt + arrows to move between stages, Ctrl or Cmd + S to save the project file, ? for the shortcut list
+- Undo and redo (Ctrl or Cmd + Z, Ctrl or Cmd + Y), Alt + arrows to move between stages, Ctrl or Cmd + S to save the project file, ? for the shortcut list
 - Autosave in the browser, project files, sample and blank starts
 - Kit: test the connection, load your tags to target a broadcast; only readers with confirmed permission are added
 

@@ -61,8 +61,10 @@ js/integrations.js       AI providers, Kit v4 API, webhook payload
 js/appearance.js         App colour presets and custom colours
 js/lists.js              Import checks, permission tracking, consent log
 js/sponsors.js           Stage 4: sponsor roster and one-per-day calendar
+js/auth.js               PBKDF2-SHA-256 login gate
 js/app.js                Six-stage workflow UI
 icons/                   App icons and The Digital Futurist logo
+LICENSE                  Proprietary closed-source license (All Rights Reserved)
 ```
 
 ## Notes
@@ -70,3 +72,7 @@ icons/                   App icons and The Digital Futurist logo
 - Uploaded and generated images are embedded in the email. Gmail and some other apps hide embedded images, so swap them for https image links before a real send.
 - Body text accepts `**bold**`, `*italic*`, `- ` bullet lines and `[text](https://link)`.
 - With Kit, "Use Kit's own unsubscribe link and address tags" inserts `{{ unsubscribe_url }}` and `{{ address }}`, which Kit requires before a broadcast can send.
+
+## License
+
+Proprietary and closed-source software. Copyright (c) 2026 Thomas Cherickal (The Digital Futurist). All rights reserved. See [LICENSE](LICENSE) for full terms.

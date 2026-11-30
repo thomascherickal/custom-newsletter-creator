@@ -103,7 +103,7 @@ input[type=color] { width: 44px; height: 40px; padding: 2px; border: 1px solid v
 .seg button[aria-pressed=true] { background: var(--cyan); color: var(--on-pri); font-weight: 700; }
 
 /* chips */
-.chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; max-height: 250px; overflow-y: auto; padding-right: 4px; }
 .chip { min-height: 34px; padding: 5px 12px; border-radius: 999px; border: 1px solid var(--line); background: transparent; cursor: pointer; font-size: 13px; }
 .chip[aria-pressed=true] { border-color: var(--mag); color: var(--mag); background: color-mix(in srgb, var(--mag) 12%, transparent); font-weight: 600; }
 .chosen { list-style: none; padding: 0; margin: 12px 0 0; display: grid; gap: 6px; }

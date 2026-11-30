@@ -6,12 +6,12 @@ By [The Digital Futurist](https://thedigitalfuturist.com) - [thomascherickal.com
 
 ## The Six-Stage Workflow
 
-1. **Topics, theme and images** - name the newsletter and upload your own logo (PNG, JPG, SVG or WebP, transparency kept). Pick from 48 topic categories: 30 originals plus 18 new ones, such as Real Estate, Quantum Computing, Local AI and Language Learning. Each category fills in its 5 subcategories as ready-made sections. Choose one of 11 palettes (light, dark and auto) and email-safe fonts, then upload, drag in, link, search (Openverse) or generate images.
+1. **Topics, theme and images** - name the newsletter and upload your own logo (PNG, JPG, SVG or WebP, transparency kept). Pick from 162 topic categories (including cutting-edge developer & Generative AI topics, research & feed sources, and popular general-interest topics, with an NSFW/adult-content guard on custom topics). Each category fills in its 5 subcategories as ready-made sections. Choose one of 11 palettes (light, dark and auto) and email-safe fonts, then upload, drag in, link, search (Openverse) or generate images.
 2. **Sections** - edit the auto-filled sections (starter text is flagged until you replace it), reorder, duplicate, tick what goes in, add a call-to-action block, or draft a topic or the whole issue with AI.
 3. **Layout, sending and list** - six layouts and five delivery routes. Every import is checked before anything is added: invalid addresses, likely typos (gmial.com becomes gmail.com), role addresses, disposable domains, duplicates, people already on the list, people on your do-not-email list, and a consent column if your CSV has one. You record how people agreed, where and when. Each reader is marked Confirmed, Asked or Need permission. You can send a ready-made permission request, mark replies as confirmed and export a consent log. Only confirmed readers are ever sent to.
 4. **Sponsor** - a roster of sponsors with their product, content, logo, product image, links, socials and button. A 14-day calendar allows exactly one sponsor per day; the issue date picks the sponsor shown. You can fill open days in rotation. The sponsor block comes in three looks (card, minimal, image beside text) and three placements, is labelled "Sponsored", and falls back to your own call to action on days with no sponsor.
 5. **Live preview** - the real email in a desktop or mobile frame. Adjust palette, accent, background, content-area and text colours, line spacing, masthead (plain, colour band, framed), topic headings (rule, underline, pill, numbered, plain), dividers, footer link style and alignment, logo size and placement, greeting, sign-off, forward-to-a-friend line, image shadows, layout, fonts and spacing. You can also type straight into the preview.
-6. **Finalize and ship** - pre-flight checks (subject, spam-trigger words, links, starter text, permission, postal address, sponsor labelling, unsubscribe link, images, alt text). Set the sender, sign-off, subscribe link and footer links: 30 platform presets, 17 links in the sample. Then ship through Kit, an AI agent, a webhook, export or your email app.
+6. **Finalize and ship** - pre-flight checks (subject, spam-trigger words, links, starter text, permission, postal address, sponsor labelling, unsubscribe link, images, alt text). Set the sender, sign-off, subscribe link and footer links: 32 platform presets, 17 links in the sample. Then ship through Kit, an AI agent, a webhook, export or your email app.
 
 ## App Features
 
@@ -55,7 +55,7 @@ manifest.webmanifest     PWA manifest
 sw.js                    Service worker (offline app shell)
 css/app.css              App styles (light and dark)
 js/data.js               Palettes, fonts, layouts, sample issue
-js/catalog.js            48 categories x 5 subcategories, social platforms, sample sponsors
+js/catalog.js            162 categories x 5 subcategories, NSFW guard, social platforms, sample sponsors
 js/render.js             Email-safe newsletter renderer, sponsor block, Markdown and text export
 js/integrations.js       AI providers, Kit v4 API, webhook payload
 js/appearance.js         App colour presets and custom colours

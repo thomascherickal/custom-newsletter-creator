@@ -242,7 +242,9 @@
       + '<div class="grid2"><section class="card"><h2>Basics</h2><p class="hint">This becomes the masthead of every issue.</p><div class="fields">'
       + field('Newsletter name', 'meta.name', 'text') + field('Tagline', 'meta.tagline', 'text') + field('Author or organisation', 'meta.author', 'text')
       + field('Issue number', 'meta.issue', 'number') + field('Issue date', 'meta.date', 'date') + '</div></section>'
-      + '<section class="card"><h2>Topics</h2><p class="hint">Tap to add or remove. Any subject works, so add your own too.</p><div class="chips">'
+      + '<section class="card"><h2>Topics</h2><p class="hint">Tap to add or remove. Any subject works, so add your own too.</p>'
+      + '<input type="search" id="topicFilter" placeholder="Filter ' + NL.topicPresets.length + ' topics..." aria-label="Filter topics" style="margin-bottom:8px">'
+      + '<div class="chips">'
       + NL.topicPresets.map(t => '<button class="chip" data-act="toggleTopic" data-title="' + esc(t) + '" aria-pressed="' + chosen.has(t.toLowerCase()) + '">' + esc(t) + '</button>').join('')
       + '</div><div class="row"><input type="text" id="customTopic" placeholder="Custom topic, for example Chennai food walks" aria-label="Custom topic" style="flex:1 1 220px"><button class="btn pri" data-act="addTopic">Add topic</button></div>'
       + '<ol class="chosen">' + (state.topics.length ? state.topics.map((t, i) => '<li><span>' + esc(t.title) + '<br><small class="muted" style="font-weight:400">' + esc(t.subs.map(x => x.title).join(', ') || 'No sections yet') + '</small></span><small class="muted">' + t.subs.length + ' sections</small><button class="btn sm ghost" data-act="removeTopic" data-i="' + i + '" aria-label="Remove ' + esc(t.title) + '">Remove</button></li>').join('') : '<li class="muted">No topics yet. Pick at least one above.</li>') + '</ol></section></div>'
@@ -604,6 +606,7 @@
     },
     addTopic: () => {
       const v = $('#customTopic').value.trim(); if (!v) { $('#customTopic').focus(); return; }
+      if (NL.isNsfwTopic(v)) { toast('Adult or NSFW topics are not allowed.', true); $('#customTopic').value = ''; $('#customTopic').focus(); return; }
       if (state.topics.some(x => x.title.toLowerCase() === v.toLowerCase())) { toast('That topic is already in.'); return; }
       const subs = NL.starterSubs(v).length ? NL.starterSubs(v) : ['Top story', 'Why it matters', 'Quick hits', 'Resource of the week', 'Tip'].map((tt, k) => ({ id: uid(), include: true, title: tt, body: NL.starterBody(v + ' ' + tt.toLowerCase(), k), starter: true, link: '', linkLabel: '', image: null }));
       state.topics.push({ id: uid(), title: v, include: true, intro: '', image: null, subs }); save(); renderStage(); toast('"' + v + '" added with 5 starter sections');
@@ -826,10 +829,20 @@
     fn(el, e);
   });
   function onBind(e) {
-    const el = e.target; if (!el.dataset || !el.dataset.bind) return;
+    const el = e.target;
+    if (el.id === 'topicFilter') {
+      const q = el.value.trim().toLowerCase();
+      $$('.chips .chip').forEach(b => { b.hidden = q ? !b.dataset.title.toLowerCase().includes(q) : false; });
+      return;
+    }
+    if (!el.dataset || !el.dataset.bind) return;
     if (e.type === 'input' && (el.type === 'checkbox' || el.tagName === 'SELECT')) return;
     let v = el.type === 'checkbox' ? el.checked : el.value;
     if (el.dataset.type === 'number') v = Number(v);
+    if (/^topics\.\d+\.title$/.test(el.dataset.bind) && NL.isNsfwTopic(v)) {
+      if (e.type === 'change') { el.value = getPath(el.dataset.bind) || ''; toast('Adult or NSFW topics are not allowed.', true); }
+      return;
+    }
     setPath(el.dataset.bind, v); save();
     const sm = el.dataset.bind.match(/^(topics\.\d+\.subs\.\d+)\.body$/); if (sm) setPath(sm[1] + '.starter', false);
     if (state.stage === 4 && NL.ui.afterSponsors) { clearTimeout(onBind.t); onBind.t = setTimeout(() => NL.ui.afterSponsors(ctx), 200); }

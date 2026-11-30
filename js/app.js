@@ -75,11 +75,11 @@
       const copy = JSON.parse(JSON.stringify(state));
       if (!copy.kit.remember) copy.kit.apiKey = '';
       if (!copy.ai.remember) copy.ai.apiKey = '';
-      const ok = store.set(KEY, JSON.stringify(copy));
-      const pOk = NL.persist ? await NL.persist.saveStages(copy) : true;
+      store.set(KEY, '');
+      const pOk = NL.persist ? await NL.persist.saveStages(copy) : false;
       snapshot();
       const el = $('#saved');
-      if (el) el.textContent = (ok || pOk) ? 'Saved stage JSON files ' + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'Not saved: storage is full or blocked. Use image URLs or save the project file.';
+      if (el) el.textContent = pOk ? 'Encrypted in store/ ' + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'Not saved: storage is full or blocked. Use image URLs or save the project file.';
       renderRail();
     }, 250);
   }
@@ -926,7 +926,7 @@
     if (!files.length) return;
     try {
       const texts = await Promise.all(files.map(f => f.text()));
-      const parsed = texts.map(t => JSON.parse(t));
+      const parsed = await Promise.all(texts.map(t => NL.persist && NL.persist.decryptPayload ? NL.persist.decryptPayload(t) : JSON.parse(t)));
       const ai = state.ai, kit = state.kit;
       if (parsed.some(p => p && p.stageFile)) {
         const map = {};

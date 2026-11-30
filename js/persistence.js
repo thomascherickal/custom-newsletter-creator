@@ -1,10 +1,12 @@
-/* Custom Newsletter Creator - per-stage JSON file persistence (stage-1.json .. stage-6.json).
-   Writes to Origin Private File System (OPFS) when available, with localStorage fallback. */
+/* Custom Newsletter Creator - encrypted per-stage JSON storage in `store/`
+   (store/stage-1.json .. store/stage-6.json). Uses OPFS `store` directory with
+   localStorage fallback, encrypting upon save and decrypting upon load. */
 window.NL = window.NL || {};
 
 NL.persist = (function () {
   const STAGES = [1, 2, 3, 4, 5, 6];
-  const lsKey = n => 'cnc-stage-' + n + '.json';
+  const STORE_DIR = 'store';
+  const lsKey = n => STORE_DIR + '/stage-' + n + '.json';
   const fileName = n => 'stage-' + n + '.json';
 
   function clone(v) { return JSON.parse(JSON.stringify(v)); }
@@ -67,25 +69,44 @@ NL.persist = (function () {
     };
   }
 
-  async function getOpfsDir() {
+  async function getStoreDir(create) {
     if (!navigator.storage || typeof navigator.storage.getDirectory !== 'function') return null;
-    try { return await navigator.storage.getDirectory(); } catch (e) { return null; }
+    try {
+      const root = await navigator.storage.getDirectory();
+      return await root.getDirectoryHandle(STORE_DIR, { create: !!create });
+    } catch (e) { return null; }
+  }
+
+  async function encryptPayload(obj) {
+    const json = JSON.stringify(obj, null, 2);
+    if (NL.auth && typeof NL.auth.encryptText === 'function') {
+      return await NL.auth.encryptText(json);
+    }
+    return json;
+  }
+
+  async function decryptPayload(raw) {
+    const parsed = JSON.parse(raw);
+    if (parsed && parsed.alg === 'AES-GCM' && parsed.ct) {
+      if (!NL.auth || typeof NL.auth.decryptText !== 'function') throw new Error('Cannot decrypt store without auth.');
+      const pt = await NL.auth.decryptText(parsed);
+      return JSON.parse(pt);
+    }
+    return parsed;
   }
 
   async function saveStages(state) {
     const payloads = stagePayloads(state);
+    const dir = await getStoreDir(true);
     let lsOk = true;
     for (const n of STAGES) {
-      const json = JSON.stringify(payloads[n], null, 2);
-      try { localStorage.setItem(lsKey(n), json); } catch (e) { lsOk = false; }
-    }
-    const dir = await getOpfsDir();
-    if (dir) {
-      for (const n of STAGES) {
+      const encrypted = await encryptPayload(payloads[n]);
+      try { localStorage.setItem(lsKey(n), encrypted); } catch (e) { lsOk = false; }
+      if (dir) {
         try {
           const fh = await dir.getFileHandle(fileName(n), { create: true });
           const wr = await fh.createWritable();
-          await wr.write(JSON.stringify(payloads[n], null, 2));
+          await wr.write(encrypted);
           await wr.close();
         } catch (e) { /* ignore OPFS write error, localStorage fallback already attempted */ }
       }
@@ -96,7 +117,7 @@ NL.persist = (function () {
   async function loadStages() {
     const stages = {};
     let found = false;
-    const dir = await getOpfsDir();
+    const dir = await getStoreDir(false);
     for (const n of STAGES) {
       let raw = null;
       if (dir) {
@@ -104,16 +125,16 @@ NL.persist = (function () {
           const fh = await dir.getFileHandle(fileName(n));
           const f = await fh.getFile();
           raw = await f.text();
-        } catch (e) { /* not in OPFS */ }
+        } catch (e) { /* not in OPFS store/ */ }
       }
       if (!raw) {
         try { raw = localStorage.getItem(lsKey(n)); } catch (e) { raw = null; }
       }
       if (raw) {
         try {
-          stages[n] = JSON.parse(raw);
+          stages[n] = await decryptPayload(raw);
           found = true;
-        } catch (e) { /* ignore corrupt stage file */ }
+        } catch (e) { /* ignore unreadable or locked entry */ }
       }
     }
     return { found, stages };
@@ -123,7 +144,7 @@ NL.persist = (function () {
     for (const n of STAGES) {
       try { localStorage.removeItem(lsKey(n)); } catch (e) { /* ignore */ }
     }
-    const dir = await getOpfsDir();
+    const dir = await getStoreDir(false);
     if (dir) {
       for (const n of STAGES) {
         try { await dir.removeEntry(fileName(n)); } catch (e) { /* ignore */ }
@@ -145,15 +166,17 @@ NL.persist = (function () {
     return out;
   }
 
-  function downloadStages(state, downloadFn, prefix) {
+  async function downloadStages(state, downloadFn, prefix) {
     const payloads = stagePayloads(state);
     const base = (prefix || 'newsletter') + '-';
-    STAGES.forEach((n, idx) => {
+    for (let idx = 0; idx < STAGES.length; idx++) {
+      const n = STAGES[idx];
+      const encrypted = await encryptPayload(payloads[n]);
       setTimeout(() => {
-        downloadFn(base + fileName(n), 'application/json', JSON.stringify(payloads[n], null, 2));
+        downloadFn(base + fileName(n), 'application/json', encrypted);
       }, idx * 120);
-    });
+    }
   }
 
-  return { STAGES, stagePayloads, saveStages, loadStages, clearStages, applyStages, downloadStages };
+  return { STAGES, STORE_DIR, stagePayloads, saveStages, loadStages, clearStages, applyStages, downloadStages, decryptPayload };
 })();

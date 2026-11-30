@@ -632,6 +632,7 @@
     dfLogo: () => { state.logo = { src: NL.DF_LOGO, alt: 'The Digital Futurist logo', credit: '' }; save(); renderStage(); },
     setLogoPlace: el => { state.style.logoPlace = el.dataset.v; save(); syncPressed('setLogoPlace', 'v', el.dataset.v); schedulePreview(); },
     undo: () => undo(), redo: () => redo(),
+    lockApp: () => NL.auth && NL.auth.lock(),
     shortcuts: (el, e) => { if (e) e.preventDefault(); modal('Keyboard shortcuts', '<table class="tbl"><tbody>' + [['Ctrl or Cmd + Z', 'Undo'], ['Ctrl or Cmd + Y', 'Redo'], ['Alt + Right / Left arrow', 'Next or previous stage'], ['Ctrl or Cmd + S', 'Save project file'], ['?', 'Show this list']].map(r => '<tr><td><b>' + r[0] + '</b></td><td style="text-align:left">' + r[1] + '</td></tr>').join('') + '</tbody></table><p class="small muted" style="margin-top:10px">Undo and redo work when you are not typing in a field; inside a field the browser\'s own undo applies.</p>'); },
     fullPreview: () => {
       const html = NL.render(state, { editable: false, preview: true, assetBase: assetBase(), previewName: previewName() });
@@ -854,6 +855,7 @@
   document.addEventListener('input', onBind);
   document.addEventListener('change', onBind);
   document.addEventListener('keydown', e => {
+    if (document.body.hasAttribute('data-locked')) return;
     if (e.target.id === 'customTopic' && e.key === 'Enter') { A.addTopic(); return; }
     if (document.querySelector('.scrim')) return;
     const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.target.isContentEditable;

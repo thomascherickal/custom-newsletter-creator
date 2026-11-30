@@ -58,6 +58,7 @@ window.NL = window.NL || {};
     if (gate) gate.hidden = true;
     const err = document.getElementById('authErr');
     if (err) err.textContent = '';
+    if (typeof NL.auth.onUnlock === 'function') NL.auth.onUnlock();
   }
 
   function lock() {

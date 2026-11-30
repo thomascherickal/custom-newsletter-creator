@@ -65,19 +65,21 @@
   let kitTags = [];
   const assetBase = () => { try { return new URL('./', location.href).href; } catch (e) { return ''; } };
   const previewName = () => { const s = state.subscribers.find(x => x.first_name); return s ? s.first_name : 'there'; };
-  let saveTimer = null, previewTimer = null, tab5 = null, filter3 = '', imgTarget = null;
+  let saveTimer = null, previewTimer = null, tab5 = null, filter3 = '', imgTarget = null, dirty = false, promptHandled = false;
   const kitLog = [], hookLog = [];
 
   function save() {
+    dirty = true;
     clearTimeout(saveTimer);
-    saveTimer = setTimeout(() => {
+    saveTimer = setTimeout(async () => {
       const copy = JSON.parse(JSON.stringify(state));
       if (!copy.kit.remember) copy.kit.apiKey = '';
       if (!copy.ai.remember) copy.ai.apiKey = '';
       const ok = store.set(KEY, JSON.stringify(copy));
+      const pOk = NL.persist ? await NL.persist.saveStages(copy) : true;
       snapshot();
       const el = $('#saved');
-      if (el) el.textContent = ok ? 'Saved on this device ' + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'Not saved: storage is full or blocked. Use image URLs or save the project file.';
+      if (el) el.textContent = (ok || pOk) ? 'Saved stage JSON files ' + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'Not saved: storage is full or blocked. Use image URLs or save the project file.';
       renderRail();
     }, 250);
   }
@@ -268,7 +270,8 @@
     return '<div class="seg" role="group">' + items.map(x => '<button data-act="' + act + '" data-v="' + x[0] + '" aria-pressed="' + (cur === x[0]) + '">' + esc(x[1]) + '</button>').join('') + '</div>';
   }
   function head(n, p, right) {
-    return '<div class="stage-head"><div><h1>Stage ' + n + ': ' + esc(STAGES[n - 1].t) + '</h1><p>' + esc(p) + '</p></div>' + (right || '') + '</div>';
+    const resetBtn = '<button class="btn sm ghost" data-act="resetAll" title="Reset all stages">Reset</button>';
+    return '<div class="stage-head"><div><h1>Stage ' + n + ': ' + esc(STAGES[n - 1].t) + '</h1><p>' + esc(p) + '</p></div><div class="row" style="gap:8px">' + (right || '') + resetBtn + '</div></div>';
   }
 
   /* ---------------- Stage 2 ---------------- */
@@ -590,14 +593,33 @@
     install: async () => { if (deferredPrompt) { deferredPrompt.prompt(); await deferredPrompt.userChoice; deferredPrompt = null; $('#installBtn').hidden = true; } },
     openAi: (el, e) => { e.preventDefault(); openAiSettings(); },
     openProject: async () => {
-      const r = await modal('Project', '<p class="small muted">Your work saves automatically in this browser. Save a project file to move it to another device or keep versions.</p>',
-        [{ id: 'json', label: 'Save project file' }, { id: 'open', label: 'Open project file' }, { id: 'sample', label: 'Load sample' }, { id: 'blank', label: 'New blank newsletter' }, { id: 'close', label: 'Close', primary: true }]);
+      const r = await modal('Project', '<p class="small muted">Changes auto-save into per-stage JSON files (<code>stage-1.json</code> – <code>stage-6.json</code>). You can also export or open stage files or a full project file.</p>',
+        [{ id: 'stages', label: 'Save stage JSON files' }, { id: 'json', label: 'Save project file' }, { id: 'open', label: 'Open JSON file(s)' }, { id: 'sample', label: 'Load sample' }, { id: 'blank', label: 'New blank newsletter' }, { id: 'close', label: 'Close', primary: true }]);
+      if (r.id === 'stages') A.dlStages();
       if (r.id === 'json') A.dlJson();
       if (r.id === 'open') $('#fileJson').click();
       if (r.id === 'sample' || r.id === 'blank') {
         const c = await modal('Replace current newsletter?', '<p>This replaces what you have now. Save a project file first if you want to keep it.</p>', [{ id: 'cancel', label: 'Cancel' }, { id: 'ok', label: 'Replace', primary: true }]);
-        if (c.id === 'ok') { const ai = state.ai, kit = state.kit; state = r.id === 'sample' ? NL.sampleState() : blankState(); state.ai = ai; state.kit = kit; go(1); }
+        if (c.id === 'ok') { const ai = state.ai, kit = state.kit; state = r.id === 'sample' ? NL.sampleState() : blankState(); state.ai = ai; state.kit = kit; dirty = false; go(1); }
       }
+    },
+    dlStages: () => {
+      if (NL.persist) NL.persist.downloadStages(state, download, slug(state.meta.name));
+      dirty = false;
+      toast('Saved stage-1.json through stage-6.json');
+    },
+    resetAll: async () => {
+      const c = await modal('Reset all stages?', '<p>This resets every stage (Stages 1–6) and clears your saved stage JSON files.</p>',
+        [{ id: 'cancel', label: 'Cancel' }, { id: 'blank', label: 'Reset to blank' }, { id: 'default', label: 'Reset to default', primary: true }]);
+      if (c.id !== 'blank' && c.id !== 'default') return;
+      const ai = state.ai, kit = state.kit;
+      state = c.id === 'blank' ? blankState() : NL.sampleState();
+      state.ai = ai; state.kit = kit;
+      if (NL.persist) await NL.persist.clearStages();
+      store.set(KEY, '');
+      dirty = false;
+      go(1);
+      toast('All stages reset');
     },
     toggleTopic: el => {
       const t = el.dataset.title, i = state.topics.findIndex(x => x.title.toLowerCase() === t.toLowerCase());
@@ -632,7 +654,18 @@
     dfLogo: () => { state.logo = { src: NL.DF_LOGO, alt: 'The Digital Futurist logo', credit: '' }; save(); renderStage(); },
     setLogoPlace: el => { state.style.logoPlace = el.dataset.v; save(); syncPressed('setLogoPlace', 'v', el.dataset.v); schedulePreview(); },
     undo: () => undo(), redo: () => redo(),
-    lockApp: () => NL.auth && NL.auth.lock(),
+    lockApp: async () => {
+      if (dirty) {
+        const r = await modal('Save before closing?', '<p>You have changes in this session. Save your per-stage JSON files before locking the app?</p>',
+          [{ id: 'cancel', label: 'Cancel' }, { id: 'discard', label: 'Discard & lock' }, { id: 'save', label: 'Save stage files & lock', primary: true }]);
+        if (r.id === 'cancel') return;
+        if (r.id === 'save') {
+          if (NL.persist) { await NL.persist.saveStages(state); NL.persist.downloadStages(state, download, slug(state.meta.name)); }
+        }
+        dirty = false;
+      }
+      if (NL.auth) NL.auth.lock();
+    },
     shortcuts: (el, e) => { if (e) e.preventDefault(); modal('Keyboard shortcuts', '<table class="tbl"><tbody>' + [['Ctrl or Cmd + Z', 'Undo'], ['Ctrl or Cmd + Y', 'Redo'], ['Alt + Right / Left arrow', 'Next or previous stage'], ['Ctrl or Cmd + S', 'Save project file'], ['?', 'Show this list']].map(r => '<tr><td><b>' + r[0] + '</b></td><td style="text-align:left">' + r[1] + '</td></tr>').join('') + '</tbody></table><p class="small muted" style="margin-top:10px">Undo and redo work when you are not typing in a field; inside a field the browser\'s own undo applies.</p>'); },
     fullPreview: () => {
       const html = NL.render(state, { editable: false, preview: true, assetBase: assetBase(), previewName: previewName() });
@@ -730,7 +763,7 @@
     copyText: () => copy(NL.toText(state), 'Plain text'),
     dlHtml: () => download(slug(state.meta.name) + '-issue-' + state.meta.issue + '.html', 'text/html', finalHtml()),
     dlMd: () => download(slug(state.meta.name) + '-issue-' + state.meta.issue + '.md', 'text/markdown', NL.toMarkdown(state)),
-    dlJson: () => { const c = JSON.parse(JSON.stringify(state)); c.kit.apiKey = ''; c.ai.apiKey = ''; download(slug(state.meta.name) + '-project.json', 'application/json', JSON.stringify(c, null, 2)); },
+    dlJson: () => { const c = JSON.parse(JSON.stringify(state)); c.kit.apiKey = ''; c.ai.apiKey = ''; dirty = false; download(slug(state.meta.name) + '-project.json', 'application/json', JSON.stringify(c, null, 2)); },
     copyBrief: () => copy(NL.ai.agentBrief(state, finalHtml()), 'Hand-off brief'),
     dlBrief: () => download(slug(state.meta.name) + '-issue-' + state.meta.issue + '-brief.md', 'text/markdown', NL.ai.agentBrief(state, finalHtml())),
     copyPayload: () => copy(JSON.stringify(NL.webhookPayload(state, finalHtml()), null, 2), 'JSON payload'),
@@ -888,11 +921,30 @@
     const f = e.target.files[0]; if (!f) return;
     const fr = new FileReader(); fr.onload = () => NL.ui.reviewImport(fr.result, f.name); fr.readAsText(f);
   });
-  $('#fileJson').addEventListener('change', e => {
-    const f = e.target.files[0]; if (!f) return;
-    const fr = new FileReader();
-    fr.onload = () => { try { const ai = state.ai, kit = state.kit; state = merge(NL.sampleState(), JSON.parse(fr.result)); if (!state.ai.apiKey) state.ai = Object.assign(state.ai, { apiKey: ai.apiKey }); if (!state.kit.apiKey) state.kit.apiKey = kit.apiKey; go(state.stage || 1); toast('Project opened'); } catch (err) { toast('That file is not a newsletter project.', true); } };
-    fr.readAsText(f);
+  $('#fileJson').addEventListener('change', async e => {
+    const files = Array.from(e.target.files || []);
+    if (!files.length) return;
+    try {
+      const texts = await Promise.all(files.map(f => f.text()));
+      const parsed = texts.map(t => JSON.parse(t));
+      const ai = state.ai, kit = state.kit;
+      if (parsed.some(p => p && p.stageFile)) {
+        const map = {};
+        parsed.forEach(p => { if (p && p.stageFile) map[p.stageFile] = p; });
+        state = NL.persist.applyStages(state, map, merge);
+        toast('Loaded ' + parsed.length + ' stage JSON file(s)');
+      } else {
+        state = merge(NL.sampleState(), parsed[0]);
+        toast('Project opened');
+      }
+      if (!state.ai.apiKey) state.ai = Object.assign(state.ai, { apiKey: ai.apiKey });
+      if (!state.kit.apiKey) state.kit.apiKey = kit.apiKey;
+      dirty = false;
+      go(state.stage || 1);
+    } catch (err) {
+      toast('That file is not a valid newsletter JSON file.', true);
+    }
+    e.target.value = '';
   });
 
   function renderStage() {
@@ -939,8 +991,36 @@
   (NL.ext || []).forEach(fn => fn(ctx));
 
   /* ---------------- Boot ---------------- */
+  async function checkRestore() {
+    if (promptHandled || !NL.persist) return;
+    promptHandled = true;
+    const res = await NL.persist.loadStages();
+    if (!res.found) return;
+    const r = await modal('Restore previous session?',
+      '<p>Saved stage JSON files (<code>stage-1.json</code> – <code>stage-6.json</code>) were found from your last session. Would you like to restore your changes?</p>',
+      [{ id: 'fresh', label: 'Start fresh' }, { id: 'restore', label: 'Restore changes', primary: true }]);
+    if (r.id === 'restore') {
+      const ai = state.ai, kit = state.kit;
+      state = NL.persist.applyStages(NL.sampleState(), res.stages, merge);
+      if (!state.ai.apiKey) state.ai = Object.assign(state.ai, { apiKey: ai.apiKey });
+      if (!state.kit.apiKey) state.kit.apiKey = kit.apiKey;
+      dirty = false;
+      renderStage(); renderRail(); snapshot();
+      toast('Session restored from stage JSON files');
+    } else {
+      await NL.persist.clearStages();
+      store.set(KEY, '');
+      state = NL.sampleState();
+      dirty = false;
+      renderStage(); renderRail(); snapshot();
+    }
+  }
+  window.addEventListener('beforeunload', e => { if (dirty) { e.preventDefault(); e.returnValue = ''; } });
+  if (NL.auth) NL.auth.onUnlock = checkRestore;
+
   applyAppTheme();
   const hm = location.hash.match(/^#stage-([1-6])$/);
   if (hm) state.stage = +hm[1];
   renderStage(); renderRail(); snapshot();
+  if (!NL.auth || NL.auth.isUnlocked()) checkRestore();
 })();

@@ -1,7 +1,7 @@
-/* Custom Newsletter Creator - application logic (five-stage workflow) */
+/* Custom Newsletter Creator - application logic (six-stage workflow) */
 (function () {
   'use strict';
-  const KEY = 'cnc-state-v1', PREF = 'cnc-prefs-v1';
+  const PREF = 'cnc-prefs-v1';
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
   const esc = NL.esc, uid = NL.uid;
@@ -26,14 +26,10 @@
     if (saved && typeof saved === 'object') Object.keys(saved).forEach(k => { out[k] = merge(def[k], saved[k]); });
     return out;
   }
-  function load() {
-    const raw = store.get(KEY);
-    if (!raw) return NL.sampleState();
-    try {
-      const st = merge(NL.sampleState(), JSON.parse(raw));
-      st.subscribers.forEach(x => { if (!x.consent) { x.consent = st.delivery.consent ? 'confirmed' : 'unknown'; x.source = x.source || 'Added before permission tracking'; } });
-      return st;
-    } catch (e) { return NL.sampleState(); }
+  /* Lists saved before permission tracking get a status for every reader. */
+  function withConsent(st) {
+    st.subscribers.forEach(x => { if (!x.consent) { x.consent = st.delivery.consent ? 'confirmed' : 'unknown'; x.source = x.source || 'Added before permission tracking'; } });
+    return st;
   }
   function blankState() {
     const s = NL.sampleState();
@@ -42,7 +38,7 @@
     s.cta = Object.assign(s.cta, { on: false, title: '', body: '', label: '', url: '' });
     return s;
   }
-  let state = load();
+  let state = NL.sampleState();
   let prefs = (() => { try { return JSON.parse(store.get(PREF)) || {}; } catch (e) { return {}; } })();
   const undoStack = [], redoStack = [];
   let restoring = false;
@@ -65,23 +61,32 @@
   let kitTags = [];
   const assetBase = () => { try { return new URL('./', location.href).href; } catch (e) { return ''; } };
   const previewName = () => { const s = state.subscribers.find(x => x.first_name); return s ? s.first_name : 'there'; };
-  let saveTimer = null, previewTimer = null, tab5 = null, filter3 = '', imgTarget = null, dirty = false, promptHandled = false;
+  let saveTimer = null, previewTimer = null, tab5 = null, filter3 = '', imgTarget = null, dirty = false, booted = false, edits = 0;
   const kitLog = [], hookLog = [];
 
+  /* Nothing is saved until the signed-in user's own draft has been loaded, so the sample can never replace it. */
   function save() {
-    dirty = true;
+    if (!booted) return;
+    dirty = true; edits++;
+    NL.auth.touch();
     clearTimeout(saveTimer);
-    saveTimer = setTimeout(async () => {
-      const copy = JSON.parse(JSON.stringify(state));
-      if (!copy.kit.remember) copy.kit.apiKey = '';
-      if (!copy.ai.remember) copy.ai.apiKey = '';
-      store.set(KEY, '');
-      const pOk = NL.persist ? await NL.persist.saveStages(copy) : false;
-      snapshot();
-      const el = $('#saved');
-      if (el) el.textContent = pOk ? 'Encrypted in store/ ' + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'Not saved: storage is full or blocked. Use image URLs or save the project file.';
-      renderRail();
-    }, 250);
+    saveTimer = setTimeout(flush, 250);
+  }
+  async function flush() {
+    clearTimeout(saveTimer);
+    if (!booted) return true;
+    const at = edits, el = $('#saved');
+    try {
+      await NL.persist.saveStages(state);
+      if (at === edits) dirty = false;
+      if (el) el.textContent = 'Encrypted and saved ' + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    } catch (e) {
+      if (el) el.textContent = 'Not saved: ' + e.message;
+      toast('Not saved. Storage may be full or blocked. Save a project file to keep your work.', true);
+      return false;
+    }
+    snapshot(); renderRail();
+    return true;
   }
   function getPath(path) { return path.split('.').reduce((o, k) => (o == null ? o : o[k]), state); }
   function setPath(path, val) {
@@ -252,6 +257,7 @@
       + '<ol class="chosen">' + (state.topics.length ? state.topics.map((t, i) => '<li><span>' + esc(t.title) + '<br><small class="muted" style="font-weight:400">' + esc(t.subs.map(x => x.title).join(', ') || 'No sections yet') + '</small></span><small class="muted">' + t.subs.length + ' sections</small><button class="btn sm ghost" data-act="removeTopic" data-i="' + i + '" aria-label="Remove ' + esc(t.title) + '">Remove</button></li>').join('') : '<li class="muted">No topics yet. Pick at least one above.</li>') + '</ol></section></div>'
       + '<section class="card" style="margin-top:16px"><div class="row"><div><h2>Theme</h2><p class="hint" style="margin:4px 0 0">Every palette has a light and a dark version. Auto follows the reader\'s device where the email app supports it.</p></div><span class="spacer"></span>'
       + seg('setMode', [['light', 'Light'], ['dark', 'Dark'], ['auto', 'Auto']], state.theme.mode) + '</div>'
+      + '<div class="looks" role="group" aria-label="One-click looks">' + NL.looks.map(l => '<button class="btn" data-act="applyLook" data-v="' + l.id + '"><i class="theme-dot" data-look="' + l.id + '"></i>' + l.name + '</button>').join('') + '</div><p class="small muted" style="margin-top:8px">A look sets the palette, fonts, layout and details in one go. Fine-tune it below or in stage 5.</p>'
       + '<div class="pals">' + NL.palettes.map(pal).join('') + '</div>'
       + '<div class="fields" style="margin-top:14px"><label class="field"><span>Body font</span>' + fontSel('theme.bodyFont', state.theme.bodyFont) + '</label><label class="field"><span>Heading font</span>' + fontSel('theme.headingFont', state.theme.headingFont) + '</label></div></section>'
       + '<section class="card" style="margin-top:16px"><h2>Logo</h2><p class="hint">Your own logo sits at the top of every issue. Upload or drop a file, or paste a link. Size and placement are in stage 5.</p>'
@@ -338,7 +344,7 @@
       + '</div><div class="fields" style="margin-top:14px"><label class="field"><span>Frequency</span><select data-bind="delivery.frequency">'
       + ['one-off', 'daily', 'weekly', 'fortnightly', 'monthly'].map(f => '<option' + (state.delivery.frequency === f ? ' selected' : '') + '>' + f + '</option>').join('')
       + '</select></label><label class="field"><span>Planned send time (optional)</span><input type="datetime-local" data-bind="delivery.sendAt" value="' + esc(state.delivery.sendAt) + '"></label></div></section>'
-      + NL.ui.listCard();
+      + NL.ui.plannerCard(state) + NL.ui.listCard();
   }
   function parseEmails(text) {
     const out = []; let bad = 0;
@@ -516,9 +522,10 @@
     }
     return head(6, 'Check the issue, set the subject, then ship it your way.')
       + '<div class="grid2"><div class="stack"><section class="card"><h2>Pre-flight check</h2><p class="hint">Green is ready, amber is a suggestion, red blocks a good send.</p><ul class="checklist">' + checks().map(c => '<li class="' + c.cls + '">' + esc(c.text) + '</li>').join('') + '</ul></section>'
+      + '<section class="card" id="scoreCard">' + NL.ui.scoreCard(state) + '</section>'
       + '<section class="card"><h2>Subject and sender</h2><p class="hint">What readers see before they open.</p>'
       + field('Subject line', 'meta.subject', 'text', 'maxlength="150"') + field('Preheader', 'meta.preheader', 'text', 'maxlength="200"')
-      + '<div class="row" style="margin-bottom:12px"><button class="btn sm mag" data-act="aiSubjects">Suggest subject lines with AI</button></div><div id="subjOpts"></div>'
+      + '<div class="row" style="margin-bottom:12px"><button class="btn sm mag" data-act="aiSubjects">Suggest subject lines with AI</button><button class="btn sm" data-act="freeSubjects">Suggest without AI</button></div><div id="subjOpts"></div>'
       + '<div class="fields">' + field('From name', 'meta.fromName', 'text') + field('From email (optional)', 'meta.fromEmail', 'email') + '</div>'
       + field('Footer note', 'meta.footer', 'text') + '<div class="fields">' + field('Postal address', 'meta.address', 'text') + field('Unsubscribe URL', 'meta.unsubscribeUrl', 'url') + '</div>'
       + '<div class="fields">' + field('Web version URL (optional)', 'meta.webUrl', 'url') + field('Subscribe link (for forwards and permission requests)', 'meta.subscribeUrl', 'url') + '</div>'
@@ -563,7 +570,7 @@
     const opts = NL.aiProviders.filter(p => p.id !== 'claude-artifact' || NL.ai.sampleFn);
     const a = state.ai, def = NL.aiProviders.find(p => p.id === a.provider) || {};
     const r = await modal('AI settings', '<p class="small muted">Pick the AI you already use. Keys stay in this browser and go only to the provider you choose.</p>'
-      + '<label class="field"><span>Provider</span><select name="provider" id="aiProv">' + opts.map(p => '<option value="' + p.id + '"' + (p.id === a.provider ? ' selected' : '') + '>' + esc(p.name) + '</option>').join('') + '</select></label>'
+      + '<label class="field"><span>Provider</span><select name="provider" id="aiProv">' + opts.map(p => '<option value="' + p.id + '"' + (p.id === a.provider ? ' selected' : '') + '>' + esc(p.name) + (p.cost === 'free' ? ' - free' : '') + '</option>').join('') + '</select></label><p class="small" id="aiCost" style="margin-bottom:12px">' + NL.aiCost[def.cost || 'billed'] + '</p>'
       + '<div class="fields"><label class="field"><span>Base URL</span><input type="url" name="base" id="aiBase" value="' + esc(a.base || def.base || '') + '"></label><label class="field"><span>Model</span><input type="text" name="model" id="aiModel" value="' + esc(a.model || def.model || '') + '"></label></div>'
       + '<label class="field"><span>API key</span><input type="password" name="apiKey" autocomplete="off" value="' + esc(a.apiKey || '') + '" placeholder="Not needed for local models or manual mode"></label>'
       + '<label class="check"><input type="checkbox" name="remember"' + (a.remember ? ' checked' : '') + '><span class="small">Remember the key on this device</span></label>'
@@ -581,7 +588,7 @@
   document.addEventListener('change', e => {
     if (e.target.id !== 'aiProv') return;
     const p = NL.aiProviders.find(x => x.id === e.target.value) || {};
-    $('#aiBase').value = p.base || ''; $('#aiModel').value = p.model || '';
+    $('#aiBase').value = p.base || ''; $('#aiModel').value = p.model || ''; $('#aiCost').textContent = NL.aiCost[p.cost || 'billed'];
   });
 
   /* ---------------- Actions ---------------- */
@@ -589,35 +596,36 @@
     goto: (el, e) => { e.preventDefault(); go(Number(el.dataset.n)); },
     prev: () => go(state.stage - 1),
     next: () => go(state.stage === LAST ? 1 : state.stage + 1),
-    toggleAppTheme: () => { prefs.appTheme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'; store.set(PREF, JSON.stringify(prefs)); applyAppTheme(); },
+    applyLook: el => {
+      const l = NL.looks.find(x => x.id === el.dataset.v); if (!l) return;
+      Object.assign(state.theme, l.theme); state.layout = l.layout;
+      Object.assign(state.style, l.style, { accentOverride: '', bgOverride: '', surfaceOverride: '', textOverride: '' });
+      save(); renderStage(); toast(l.name + ' look applied to your newsletter');
+    },
     install: async () => { if (deferredPrompt) { deferredPrompt.prompt(); await deferredPrompt.userChoice; deferredPrompt = null; $('#installBtn').hidden = true; } },
     openAi: (el, e) => { e.preventDefault(); openAiSettings(); },
     openProject: async () => {
-      const r = await modal('Project', '<p class="small muted">Changes auto-save into per-stage JSON files (<code>stage-1.json</code> – <code>stage-6.json</code>). You can also export or open stage files or a full project file.</p>',
-        [{ id: 'stages', label: 'Save stage JSON files' }, { id: 'json', label: 'Save project file' }, { id: 'open', label: 'Open JSON file(s)' }, { id: 'sample', label: 'Load sample' }, { id: 'blank', label: 'New blank newsletter' }, { id: 'close', label: 'Close', primary: true }]);
+      const r = await modal('Project', '<p class="small muted">Changes save by themselves, encrypted on this device. Stage files and backups are encrypted with your PIN. The project file is plain JSON that anyone can open, and it includes your email list.</p>',
+        [{ id: 'stages', label: 'Save stage JSON files' }, { id: 'json', label: 'Save project file' }, { id: 'open', label: 'Open a file' }, { id: 'sample', label: 'Load sample' }, { id: 'blank', label: 'New blank newsletter' }, { id: 'close', label: 'Close', primary: true }]);
       if (r.id === 'stages') A.dlStages();
       if (r.id === 'json') A.dlJson();
       if (r.id === 'open') $('#fileJson').click();
       if (r.id === 'sample' || r.id === 'blank') {
         const c = await modal('Replace current newsletter?', '<p>This replaces what you have now. Save a project file first if you want to keep it.</p>', [{ id: 'cancel', label: 'Cancel' }, { id: 'ok', label: 'Replace', primary: true }]);
-        if (c.id === 'ok') { const ai = state.ai, kit = state.kit; state = r.id === 'sample' ? NL.sampleState() : blankState(); state.ai = ai; state.kit = kit; dirty = false; go(1); }
+        if (c.id === 'ok') { const ai = state.ai, kit = state.kit, stop = state.suppress; state = r.id === 'sample' ? NL.sampleState() : blankState(); state.ai = ai; state.kit = kit; state.suppress = stop; go(1); }
       }
     },
     dlStages: () => {
-      if (NL.persist) NL.persist.downloadStages(state, download, slug(state.meta.name));
-      dirty = false;
-      toast('Saved stage-1.json through stage-6.json');
+      NL.persist.downloadStages(state, download, slug(state.meta.name)).then(() => toast('Saved six encrypted stage files'), e => toast(e.message, true));
     },
     resetAll: async () => {
-      const c = await modal('Reset all stages?', '<p>This resets every stage (Stages 1–6) and clears your saved stage JSON files.</p>',
+      const c = await modal('Reset all stages?', '<p>This starts all six stages again. Your current draft is kept in the library.</p>',
         [{ id: 'cancel', label: 'Cancel' }, { id: 'blank', label: 'Reset to blank' }, { id: 'default', label: 'Reset to default', primary: true }]);
       if (c.id !== 'blank' && c.id !== 'default') return;
-      const ai = state.ai, kit = state.kit;
+      try { await NL.library.save(state, 'Draft before a reset'); } catch (e) { toast('Not reset, because your draft could not be saved to the library: ' + e.message, true); return; }
+      const ai = state.ai, kit = state.kit, stop = state.suppress;
       state = c.id === 'blank' ? blankState() : NL.sampleState();
-      state.ai = ai; state.kit = kit;
-      if (NL.persist) await NL.persist.clearStages();
-      store.set(KEY, '');
-      dirty = false;
+      state.ai = ai; state.kit = kit; state.suppress = stop;
       go(1);
       toast('All stages reset');
     },
@@ -654,19 +662,8 @@
     dfLogo: () => { state.logo = { src: NL.DF_LOGO, alt: 'The Digital Futurist logo', credit: '' }; save(); renderStage(); },
     setLogoPlace: el => { state.style.logoPlace = el.dataset.v; save(); syncPressed('setLogoPlace', 'v', el.dataset.v); schedulePreview(); },
     undo: () => undo(), redo: () => redo(),
-    lockApp: async () => {
-      if (dirty) {
-        const r = await modal('Save before closing?', '<p>You have changes in this session. Save your per-stage JSON files before locking the app?</p>',
-          [{ id: 'cancel', label: 'Cancel' }, { id: 'discard', label: 'Discard & lock' }, { id: 'save', label: 'Save stage files & lock', primary: true }]);
-        if (r.id === 'cancel') return;
-        if (r.id === 'save') {
-          if (NL.persist) { await NL.persist.saveStages(state); NL.persist.downloadStages(state, download, slug(state.meta.name)); }
-        }
-        dirty = false;
-      }
-      if (NL.auth) NL.auth.lock();
-    },
-    shortcuts: (el, e) => { if (e) e.preventDefault(); modal('Keyboard shortcuts', '<table class="tbl"><tbody>' + [['Ctrl or Cmd + Z', 'Undo'], ['Ctrl or Cmd + Y', 'Redo'], ['Alt + Right / Left arrow', 'Next or previous stage'], ['Ctrl or Cmd + S', 'Save project file'], ['?', 'Show this list']].map(r => '<tr><td><b>' + r[0] + '</b></td><td style="text-align:left">' + r[1] + '</td></tr>').join('') + '</tbody></table><p class="small muted" style="margin-top:10px">Undo and redo work when you are not typing in a field; inside a field the browser\'s own undo applies.</p>'); },
+    lockApp: () => NL.auth.lock(),
+    shortcuts: (el, e) => { if (e) e.preventDefault(); modal('Keyboard shortcuts', '<table class="tbl"><tbody>' + [['Ctrl or Cmd + K', 'Find any stage, action, theme or section'], ['Ctrl or Cmd + Z', 'Undo'], ['Ctrl or Cmd + Y', 'Redo'], ['Alt + Right / Left arrow', 'Next or previous stage'], ['Ctrl or Cmd + S', 'Save project file'], ['?', 'Show this list']].map(r => '<tr><td><b>' + r[0] + '</b></td><td style="text-align:left">' + r[1] + '</td></tr>').join('') + '</tbody></table><p class="small muted" style="margin-top:10px">Undo and redo work when you are not typing in a field; inside a field the browser\'s own undo applies.</p>'); },
     fullPreview: () => {
       const html = NL.render(state, { editable: false, preview: true, assetBase: assetBase(), previewName: previewName() });
       try { const url = URL.createObjectURL(new Blob([html], { type: 'text/html' })); const a = document.createElement('a'); a.href = url; a.target = '_blank'; a.rel = 'noopener'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 60000); }
@@ -746,11 +743,8 @@
       });
       save(); renderStage(); toast('Issue drafted. Read it through and verify facts and links.');
     },
-    aiSubjects: async el => {
-      const r = await runAI(NL.ai.subjectPrompt(state), el); if (!r || !Array.isArray(r.options)) return;
-      $('#subjOpts').innerHTML = '<div class="opts">' + r.options.slice(0, 6).map((o, k) => '<button class="opt" data-act="pickSubject" data-k="' + k + '"><b>' + esc(o.subject) + '</b><small>' + esc(o.preheader) + '</small></button>').join('') + '</div>';
-      A._subjects = r.options;
-    },
+    aiSubjects: async el => { const r = await runAI(NL.ai.subjectPrompt(state), el); if (r && Array.isArray(r.options)) showSubjects(r.options); },
+    freeSubjects: () => { const o = NL.quality.subjects(state); if (o.length) showSubjects(o); else toast('Include at least one section first.', true); },
     pickSubject: el => { const o = A._subjects[+el.dataset.k]; state.meta.subject = String(o.subject || ''); state.meta.preheader = String(o.preheader || ''); save(); renderStage(); },
     aiPolish: async el => {
       const r = await runAI(NL.ai.polishPrompt(state), el); if (!r) return;
@@ -763,7 +757,7 @@
     copyText: () => copy(NL.toText(state), 'Plain text'),
     dlHtml: () => download(slug(state.meta.name) + '-issue-' + state.meta.issue + '.html', 'text/html', finalHtml()),
     dlMd: () => download(slug(state.meta.name) + '-issue-' + state.meta.issue + '.md', 'text/markdown', NL.toMarkdown(state)),
-    dlJson: () => { const c = JSON.parse(JSON.stringify(state)); c.kit.apiKey = ''; c.ai.apiKey = ''; dirty = false; download(slug(state.meta.name) + '-project.json', 'application/json', JSON.stringify(c, null, 2)); },
+    dlJson: () => { const c = JSON.parse(JSON.stringify(state)); c.kit.apiKey = ''; c.ai.apiKey = ''; download(slug(state.meta.name) + '-project.json', 'application/json', JSON.stringify(c, null, 2)); },
     copyBrief: () => copy(NL.ai.agentBrief(state, finalHtml()), 'Hand-off brief'),
     dlBrief: () => download(slug(state.meta.name) + '-issue-' + state.meta.issue + '-brief.md', 'text/markdown', NL.ai.agentBrief(state, finalHtml())),
     copyPayload: () => copy(JSON.stringify(NL.webhookPayload(state, finalHtml()), null, 2), 'JSON payload'),
@@ -814,7 +808,7 @@
       } catch (e) { hookLog.unshift(new Date().toLocaleTimeString() + ' - ' + e.message + ' (check the URL and that it allows CORS)'); toast(e.message, true); }
       renderStage();
     },
-    markShipped: () => { state.history.push({ issue: state.meta.issue, subject: state.meta.subject || state.meta.name, method: (NL.deliveryMethods.find(d => d.id === state.delivery.method) || {}).name || 'Manual', at: Date.now() }); save(); renderStage(); toast('Logged as shipped'); },
+    markShipped: () => { state.history.push({ issue: state.meta.issue, subject: state.meta.subject || state.meta.name, method: (NL.deliveryMethods.find(d => d.id === state.delivery.method) || {}).name || 'Manual', at: Date.now() }); save(); renderStage(); NL.library.save(state, 'Shipped').then(() => toast('Logged as shipped and kept in the library'), e => toast('Logged, but not kept in the library: ' + e.message, true)); },
     nextIssue: async () => {
       const c = await modal('Start the next issue?', '<p>Keeps your topics, section titles, design, list and settings. Clears section text, links, images, subject and editor\'s note, and moves to issue ' + (Number(state.meta.issue || 0) + 1) + '.</p>', [{ id: 'cancel', label: 'Cancel' }, { id: 'ok', label: 'Start next issue', primary: true }]);
       if (c.id !== 'ok') return;
@@ -824,6 +818,10 @@
       go(2);
     }
   };
+  function showSubjects(options) {
+    $('#subjOpts').innerHTML = '<div class="opts" style="margin-bottom:12px">' + options.slice(0, 6).map((o, k) => '<button class="opt" data-act="pickSubject" data-k="' + k + '"><b>' + esc(o.subject) + '</b><small>' + esc(o.preheader) + '</small></button>').join('') + '</div>';
+    A._subjects = options;
+  }
   function syncPressed(act, key, val) { $$('[data-act="' + act + '"]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset[key] === val))); }
 
   async function searchImages(path, q) {
@@ -883,7 +881,10 @@
     if (el.dataset.unit) { const o = el.parentElement.querySelector('output'); if (o) o.textContent = v + el.dataset.unit; }
     if (state.stage === 5) { if (el.dataset.rerender !== undefined && e.type === 'change') renderStage(); else schedulePreview(); }
     else if (el.dataset.rerender !== undefined && e.type === 'change') renderStage();
-    if (state.stage === 6) { const ul = $('.checklist'); if (ul) ul.innerHTML = checks().map(c => '<li class="' + c.cls + '">' + esc(c.text) + '</li>').join(''); }
+    if (state.stage === 6) {
+      const ul = $('.checklist'); if (ul) ul.innerHTML = checks().map(c => '<li class="' + c.cls + '">' + esc(c.text) + '</li>').join('');
+      const sc = $('#scoreCard'); if (sc) sc.innerHTML = NL.ui.scoreCard(state);
+    }
   }
   document.addEventListener('input', onBind);
   document.addEventListener('change', onBind);
@@ -926,23 +927,21 @@
     if (!files.length) return;
     try {
       const texts = await Promise.all(files.map(f => f.text()));
-      const parsed = await Promise.all(texts.map(t => NL.persist && NL.persist.decryptPayload ? NL.persist.decryptPayload(t) : JSON.parse(t)));
-      const ai = state.ai, kit = state.kit;
-      if (parsed.some(p => p && p.stageFile)) {
-        const map = {};
-        parsed.forEach(p => { if (p && p.stageFile) map[p.stageFile] = p; });
-        state = NL.persist.applyStages(state, map, merge);
-        toast('Loaded ' + parsed.length + ' stage JSON file(s)');
-      } else {
-        state = merge(NL.sampleState(), parsed[0]);
-        toast('Project opened');
-      }
-      if (!state.ai.apiKey) state.ai = Object.assign(state.ai, { apiKey: ai.apiKey });
-      if (!state.kit.apiKey) state.kit.apiKey = kit.apiKey;
-      dirty = false;
-      go(state.stage || 1);
+      const parsed = [];
+      for (const t of texts) parsed.push(await NL.persist.openFile(t, ctx.askSecret));
+      const bk = parsed.find(NL.backup.is), stages = parsed.filter(p => p && p.stageFile);
+      if (!bk && !stages.length && !(parsed[0] && parsed[0].meta && Array.isArray(parsed[0].topics))) throw new Error('That file is not a newsletter file.');
+      await NL.library.save(state, 'Draft before opening a file');
+      if (bk) {
+        const n = await NL.backup.merge(bk);
+        ctx.replaceState(bk.draft); ctx.refreshIdeas();
+        toast('Backup restored: ' + n.issues + ' library issues and ' + n.ideas + ' ideas added');
+      } else if (stages.length) {
+        const map = {}; stages.forEach(p => { map[p.stageFile] = p; });
+        ctx.replaceState(NL.persist.applyStages(state, map, merge)); toast('Opened ' + stages.length + ' stage files');
+      } else { ctx.replaceState(parsed[0]); toast('Project opened. Your earlier draft is in the library.'); }
     } catch (err) {
-      toast('That file is not a valid newsletter JSON file.', true);
+      toast(err instanceof SyntaxError ? 'That file is not a newsletter file.' : err.message, true);
     }
     e.target.value = '';
   });
@@ -958,11 +957,12 @@
     if (state.stage === 4 && NL.ui.afterSponsors) NL.ui.afterSponsors(ctx);
   }
   function applyAppTheme() {
-    const t = prefs.appTheme || 'dark';
-    document.documentElement.dataset.theme = t;
-    const b = $('#themeBtn'); b.setAttribute('aria-checked', String(t === 'light')); b.title = t === 'light' ? 'Switch to dark mode' : 'Switch to light mode';
-    if (NL.applyAppColors) NL.applyAppColors(prefs.appColors || null, t);
-    const meta = document.querySelector('meta[name=theme-color]'); if (meta) meta.content = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim() || (t === 'dark' ? '#000000' : '#e4e5e9');
+    if (prefs.appColors) { prefs.appColorsBy = { dark: prefs.appColors, light: prefs.appColors }; delete prefs.appColors; }
+    const t = NL.appTheme(prefs.appTheme), root = document.documentElement;
+    root.dataset.theme = t.scheme; root.dataset.look = t.id;
+    NL.applyAppColors((prefs.appColorsBy || {})[t.id] || null, t.scheme);
+    const b = $('#themeName'); if (b) b.textContent = t.name;
+    const meta = document.querySelector('meta[name=theme-color]'); if (meta) meta.content = getComputedStyle(root).getPropertyValue('--bg').trim() || '#000000';
   }
 
   /* ---------------- PWA + host capabilities ---------------- */
@@ -986,41 +986,39 @@
   const ctx = {
     get state() { return state; }, set state(v) { state = v; },
     get prefs() { return prefs; }, savePrefs: () => store.set(PREF, JSON.stringify(prefs)),
-    save, renderStage, modal, toast, copy, download, field, seg, imgSlot, head, A, go, getPath, setPath, syncPressed, applyAppTheme, schedulePreview
+    save, flush, merge: (d, v) => withConsent(merge(d, v)), STAGES, renderStage, modal, toast, copy, download, field, seg, imgSlot, head, A, go, getPath, setPath, syncPressed, applyAppTheme, schedulePreview
   };
   (NL.ext || []).forEach(fn => fn(ctx));
 
   /* ---------------- Boot ---------------- */
-  async function checkRestore() {
-    if (promptHandled || !NL.persist) return;
-    promptHandled = true;
+  /* Runs once, right after sign-in. */
+  async function enter() {
     const res = await NL.persist.loadStages();
-    if (!res.found) return;
-    const r = await modal('Restore previous session?',
-      '<p>Saved stage JSON files (<code>stage-1.json</code> – <code>stage-6.json</code>) were found from your last session. Would you like to restore your changes?</p>',
-      [{ id: 'fresh', label: 'Start fresh' }, { id: 'restore', label: 'Restore changes', primary: true }]);
-    if (r.id === 'restore') {
-      const ai = state.ai, kit = state.kit;
-      state = NL.persist.applyStages(NL.sampleState(), res.stages, merge);
-      if (!state.ai.apiKey) state.ai = Object.assign(state.ai, { apiKey: ai.apiKey });
-      if (!state.kit.apiKey) state.kit.apiKey = kit.apiKey;
-      dirty = false;
-      renderStage(); renderRail(); snapshot();
-      toast('Session restored from stage JSON files');
-    } else {
-      await NL.persist.clearStages();
-      store.set(KEY, '');
-      state = NL.sampleState();
-      dirty = false;
-      renderStage(); renderRail(); snapshot();
+    if (res.found) {
+      const saved = withConsent(NL.persist.applyStages(NL.sampleState(), res.stages, merge));
+      const r = await modal('Welcome back', '<p>Pick up where you left off in <b>' + esc(saved.meta.name) + '</b>, issue ' + esc(saved.meta.issue) + '?</p>'
+        + (res.broken.length ? '<p class="small" style="margin-top:8px">Stage ' + res.broken.join(', ') + ' could not be read and will use the sample instead.</p>' : ''),
+        [{ id: 'fresh', label: 'Start fresh' }, { id: 'restore', label: 'Continue', primary: true }]);
+      let fresh = r.id === 'fresh';
+      if (fresh) { try { await NL.library.save(saved, 'Draft before starting fresh'); toast('Your earlier draft is in the library'); } catch (e) { fresh = false; toast('Kept your draft open, because it could not be saved to the library.', true); } }
+      if (fresh) { const n = NL.sampleState(); n.ai = saved.ai; n.kit = saved.kit; n.suppress = saved.suppress; state = n; } else { const at = location.hash ? state.stage : saved.stage; state = saved; state.stage = at || 1; }
     }
+    if (window.claude && NL.ai.sampleFn && !state.ai.chosen && state.ai.provider === 'manual') state.ai.provider = 'claude-artifact';
+    booted = true;
+    undoStack.length = 0;
+    renderStage(); renderRail(); snapshot(); save();
+    try { await ctx.takeShared(); await ctx.refreshIdeas(); } catch (e) { toast(e.message, true); }
   }
   window.addEventListener('beforeunload', e => { if (dirty) { e.preventDefault(); e.returnValue = ''; } });
-  if (NL.auth) NL.auth.onUnlock = checkRestore;
+  NL.auth.onUnlock = () => enter().catch(async e => {
+    await modal('Your work could not be loaded', '<p>' + esc(e.message) + '</p><p style="margin-top:8px">Nothing has been changed. Reload the app to try again.</p>', [{ id: 'ok', label: 'Reload', primary: true }]);
+    NL.auth.reload();
+  });
+  NL.auth.beforeLock = flush;
 
   applyAppTheme();
   const hm = location.hash.match(/^#stage-([1-6])$/);
   if (hm) state.stage = +hm[1];
   renderStage(); renderRail(); snapshot();
-  if (!NL.auth || NL.auth.isUnlocked()) checkRestore();
+  NL.auth.start().catch(e => toast(e.message, true));
 })();

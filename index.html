@@ -1,45 +1,20 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="dark">
+<html lang="en" data-theme="dark" data-look="dark">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Custom Newsletter Creator</title>
-<meta name="description" content="Create a beautiful newsletter on any topic in six stages: topics and theme, sections, layout and list, sponsor, live preview, then ship to Kit or your AI tool.">
+<meta name="description" content="Create a newsletter on any topic in six stages: topics and theme, sections, layout and list, sponsor, live preview, then ship to Kit or your AI tool.">
 <meta name="theme-color" content="#000000">
 <meta name="author" content="Thomas Cherickal, The Digital Futurist">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Open+Sans:wght@400;600;700&display=swap">
+<link rel="stylesheet" href="css/themes.css">
 <link rel="stylesheet" href="css/app.css">
 </head>
 <body data-locked="true">
-<div id="authGate" class="auth-gate" role="dialog" aria-modal="true" aria-labelledby="authTitle">
-  <form id="authForm" class="auth-card" autocomplete="on">
-    <div class="auth-brand">
-      <img src="icons/df-logo.jpg" alt="The Digital Futurist logo" width="48" height="48">
-      <div>
-        <h1 id="authTitle">Custom Newsletter Creator</h1>
-        <p class="hint" style="margin:2px 0 0">Enter your password to unlock the app.</p>
-      </div>
-    </div>
-    <label class="field" style="margin-top:14px">
-      <span>Password</span>
-      <div class="row" style="flex-wrap:nowrap">
-        <input type="password" id="authPass" autocomplete="current-password" placeholder="Enter password" required style="flex:1">
-        <button type="button" class="btn sm ghost" id="authToggle" aria-pressed="false">Show</button>
-      </div>
-    </label>
-    <label class="check" style="margin-top:12px">
-      <input type="checkbox" id="authRemember" checked>
-      <span>Keep me signed in on this device</span>
-    </label>
-    <p id="authErr" class="auth-err" role="alert" aria-live="polite"></p>
-    <button type="submit" class="btn pri" id="authSubmit" style="width:100%;margin-top:8px">Unlock</button>
-  </form>
-</div>
+<div id="authGate" class="auth-gate" role="dialog" aria-modal="true" aria-labelledby="authTitle"><div id="authCard" class="auth-card"></div></div>
 <header class="top">
   <div class="bar">
     <a class="brand" href="#stage-1" aria-label="Custom Newsletter Creator home">
@@ -48,11 +23,14 @@
     </a>
     <div class="tools">
       <button class="btn sm" id="installBtn" hidden data-act="install">Install app</button>
+      <button class="btn sm" data-act="openCommands" title="Find anything (Ctrl+K)">Find</button>
+      <button class="btn sm" data-act="openIdeas">Ideas <span class="count" id="ideaCount"></span></button>
+      <button class="btn sm" data-act="openLibrary">Library</button>
       <button class="btn sm" data-act="openProject">Project</button>
       <button class="btn sm" data-act="openAi">AI settings</button>
-      <button class="btn sm" data-act="openAppearance">Appearance</button>
-      <button class="switch" role="switch" aria-checked="false" data-act="toggleAppTheme" id="themeBtn" aria-label="Light mode"><span class="track"><span class="knob"></span></span><span class="lbl">Light mode</span></button>
-      <button class="btn sm ghost" id="lockBtn" data-act="lockApp" title="Lock app">Lock</button>
+      <button class="btn sm" data-act="openAppearance"><i class="theme-dot"></i><span class="sr">Theme: </span><span id="themeName">Dark</span></button>
+      <button class="btn sm" data-act="openAccount">Account</button>
+      <button class="btn sm ghost" data-act="lockApp">Lock</button>
     </div>
   </div>
   <nav class="rail" id="rail" aria-label="Workflow stages"></nav>
@@ -79,8 +57,15 @@
 <script src="js/appearance.js"></script>
 <script src="js/lists.js"></script>
 <script src="js/sponsors.js"></script>
+<script src="js/vault.js"></script>
+<script src="js/legacy.js"></script>
 <script src="js/persistence.js"></script>
 <script src="js/auth.js"></script>
+<script src="js/library.js"></script>
+<script src="js/quality.js"></script>
+<script src="js/planner.js"></script>
+<script src="js/account.js"></script>
+<script src="js/palette.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>

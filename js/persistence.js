@@ -1,182 +1,83 @@
-/* Custom Newsletter Creator - encrypted per-stage JSON storage in `store/`
-   (store/stage-1.json .. store/stage-6.json). Uses OPFS `store` directory with
-   localStorage fallback, encrypting upon save and decrypting upon load. */
+/* Custom Newsletter Creator - the current draft, saved as six encrypted stage files
+   (store/stage-1.json .. store/stage-6.json) in the signed-in user's vault. */
 window.NL = window.NL || {};
 
 NL.persist = (function () {
   const STAGES = [1, 2, 3, 4, 5, 6];
-  const STORE_DIR = 'store';
-  const lsKey = n => STORE_DIR + '/stage-' + n + '.json';
   const fileName = n => 'stage-' + n + '.json';
+  const clone = v => JSON.parse(JSON.stringify(v));
 
-  function clone(v) { return JSON.parse(JSON.stringify(v)); }
+  function withoutKeys(state) {
+    const s = clone(state);
+    if (s.kit) s.kit.apiKey = '';
+    if (s.ai) s.ai.apiKey = '';
+    return s;
+  }
 
   function stagePayloads(state) {
-    const s = clone(state);
+    const s = clone(state), m = s.meta || {}, savedAt = new Date().toISOString();
     if (s.kit && !s.kit.remember) s.kit.apiKey = '';
     if (s.ai && !s.ai.remember) s.ai.apiKey = '';
-    const m = s.meta || {};
+    const pick = keys => keys.reduce((o, k) => { o[k] = m[k]; return o; }, {});
     return {
-      1: {
-        stageFile: 1,
-        savedAt: new Date().toISOString(),
-        stage: s.stage,
-        meta: { name: m.name, tagline: m.tagline, author: m.author, issue: m.issue, date: m.date },
-        theme: s.theme,
-        logo: s.logo,
-        hero: s.hero,
-        topics: s.topics
-      },
-      2: {
-        stageFile: 2,
-        savedAt: new Date().toISOString(),
-        topics: s.topics,
-        cta: s.cta
-      },
-      3: {
-        stageFile: 3,
-        savedAt: new Date().toISOString(),
-        layout: s.layout,
-        delivery: s.delivery,
-        subscribers: s.subscribers,
-        suppress: s.suppress
-      },
-      4: {
-        stageFile: 4,
-        savedAt: new Date().toISOString(),
-        sponsors: s.sponsors,
-        sponsorCfg: s.sponsorCfg
-      },
-      5: {
-        stageFile: 5,
-        savedAt: new Date().toISOString(),
-        style: s.style,
-        meta: {
-          greetingOn: m.greetingOn, greeting: m.greeting, signoff: m.signoff, signature: m.signature,
-          intro: m.intro, footer: m.footer, webUrl: m.webUrl, subscribeUrl: m.subscribeUrl, unsubscribeUrl: m.unsubscribeUrl
-        }
-      },
-      6: {
-        stageFile: 6,
-        savedAt: new Date().toISOString(),
-        meta: { subject: m.subject, preheader: m.preheader, fromName: m.fromName, fromEmail: m.fromEmail, address: m.address },
-        kit: s.kit,
-        ai: s.ai,
-        webhook: s.webhook,
-        social: s.social,
-        history: s.history
-      }
+      1: { stageFile: 1, savedAt, stage: s.stage, meta: pick(['name', 'tagline', 'author', 'issue', 'date']), theme: s.theme, logo: s.logo, hero: s.hero, topics: s.topics },
+      2: { stageFile: 2, savedAt, topics: s.topics, cta: s.cta },
+      3: { stageFile: 3, savedAt, layout: s.layout, delivery: s.delivery, subscribers: s.subscribers, suppress: s.suppress },
+      4: { stageFile: 4, savedAt, sponsors: s.sponsors, sponsorCfg: s.sponsorCfg },
+      5: { stageFile: 5, savedAt, style: s.style, previewed: s.previewed, meta: pick(['greetingOn', 'greeting', 'signoff', 'signature', 'intro', 'footer', 'webUrl', 'subscribeUrl', 'unsubscribeUrl']) },
+      6: { stageFile: 6, savedAt, meta: pick(['subject', 'preheader', 'fromName', 'fromEmail', 'address']), kit: s.kit, ai: s.ai, webhook: s.webhook, social: s.social, history: s.history }
     };
   }
 
-  async function getStoreDir(create) {
-    if (!navigator.storage || typeof navigator.storage.getDirectory !== 'function') return null;
-    try {
-      const root = await navigator.storage.getDirectory();
-      return await root.getDirectoryHandle(STORE_DIR, { create: !!create });
-    } catch (e) { return null; }
+  /* Saves run one after another so an older save can never finish last. */
+  let queue = Promise.resolve();
+  function savePayloads(payloads) {
+    const run = async () => { for (const n of Object.keys(payloads)) await NL.vault.writeJSON('store/' + fileName(n), payloads[n]); };
+    queue = queue.then(run, run);
+    return queue;
   }
-
-  async function encryptPayload(obj) {
-    const json = JSON.stringify(obj, null, 2);
-    if (NL.auth && typeof NL.auth.encryptText === 'function') {
-      return await NL.auth.encryptText(json);
-    }
-    return json;
-  }
-
-  async function decryptPayload(raw) {
-    const parsed = JSON.parse(raw);
-    if (parsed && parsed.alg === 'AES-GCM' && parsed.ct) {
-      if (!NL.auth || typeof NL.auth.decryptText !== 'function') throw new Error('Cannot decrypt store without auth.');
-      const pt = await NL.auth.decryptText(parsed);
-      return JSON.parse(pt);
-    }
-    return parsed;
-  }
-
-  async function saveStages(state) {
-    const payloads = stagePayloads(state);
-    const dir = await getStoreDir(true);
-    let lsOk = true;
-    for (const n of STAGES) {
-      const encrypted = await encryptPayload(payloads[n]);
-      try { localStorage.setItem(lsKey(n), encrypted); } catch (e) { lsOk = false; }
-      if (dir) {
-        try {
-          const fh = await dir.getFileHandle(fileName(n), { create: true });
-          const wr = await fh.createWritable();
-          await wr.write(encrypted);
-          await wr.close();
-        } catch (e) { /* ignore OPFS write error, localStorage fallback already attempted */ }
-      }
-    }
-    return lsOk || !!dir;
-  }
+  const saveStages = state => savePayloads(stagePayloads(state));
 
   async function loadStages() {
-    const stages = {};
-    let found = false;
-    const dir = await getStoreDir(false);
+    const stages = {}, broken = [];
     for (const n of STAGES) {
-      let raw = null;
-      if (dir) {
-        try {
-          const fh = await dir.getFileHandle(fileName(n));
-          const f = await fh.getFile();
-          raw = await f.text();
-        } catch (e) { /* not in OPFS store/ */ }
-      }
-      if (!raw) {
-        try { raw = localStorage.getItem(lsKey(n)); } catch (e) { raw = null; }
-      }
-      if (raw) {
-        try {
-          stages[n] = await decryptPayload(raw);
-          found = true;
-        } catch (e) { /* ignore unreadable or locked entry */ }
-      }
+      try { const p = await NL.vault.readJSON('store/' + fileName(n)); if (p) stages[n] = p; }
+      catch (e) { if (!e.damaged) throw e; broken.push(n); }
     }
-    return { found, stages };
+    return { found: Object.keys(stages).length > 0, stages, broken };
   }
 
-  async function clearStages() {
-    for (const n of STAGES) {
-      try { localStorage.removeItem(lsKey(n)); } catch (e) { /* ignore */ }
-    }
-    const dir = await getStoreDir(false);
-    if (dir) {
-      for (const n of STAGES) {
-        try { await dir.removeEntry(fileName(n)); } catch (e) { /* ignore */ }
-      }
-    }
-  }
+  async function clearStages() { for (const n of STAGES) await NL.vault.removeFile('store/' + fileName(n)); }
 
   function applyStages(baseState, stages, mergeFn) {
-    let out = clone(baseState);
-    for (const n of STAGES) {
+    const out = clone(baseState);
+    STAGES.forEach(n => {
       const p = stages[n];
-      if (!p || typeof p !== 'object') continue;
-      if (p.meta && typeof p.meta === 'object') out.meta = Object.assign({}, out.meta, p.meta);
+      if (!p || typeof p !== 'object') return;
+      if (p.meta) out.meta = Object.assign({}, out.meta, p.meta);
       Object.keys(p).forEach(k => {
         if (k === 'stageFile' || k === 'savedAt' || k === 'meta') return;
         out[k] = mergeFn ? mergeFn(out[k], p[k]) : p[k];
       });
-    }
+    });
     return out;
   }
 
   async function downloadStages(state, downloadFn, prefix) {
-    const payloads = stagePayloads(state);
-    const base = (prefix || 'newsletter') + '-';
-    for (let idx = 0; idx < STAGES.length; idx++) {
-      const n = STAGES[idx];
-      const encrypted = await encryptPayload(payloads[n]);
-      setTimeout(() => {
-        downloadFn(base + fileName(n), 'application/json', encrypted);
-      }, idx * 120);
+    const payloads = stagePayloads(withoutKeys(state));
+    for (const n of STAGES) {
+      await downloadFn((prefix || 'newsletter') + '-' + fileName(n), 'application/json', await NL.vault.seal(payloads[n]));
+      await new Promise(r => setTimeout(r, 120));
     }
   }
 
-  return { STAGES, STORE_DIR, stagePayloads, saveStages, loadStages, clearStages, applyStages, downloadStages, decryptPayload };
+  /* Reads any file this app has ever written: sealed, old password format, or plain JSON. */
+  async function openFile(text, ask) {
+    const env = JSON.parse(text);
+    if (NL.vault.isSealed(env)) return NL.vault.unseal(env, ask);
+    if (NL.legacy.isLocked(env)) return NL.legacy.openFile(env, ask);
+    return env;
+  }
+
+  return { STAGES, withoutKeys, stagePayloads, savePayloads, saveStages, loadStages, clearStages, applyStages, downloadStages, openFile };
 })();

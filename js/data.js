@@ -39,7 +39,29 @@ NL.palettes = [
     dark:  { bg: '#16171b', surface: '#202228', text: '#e6e7ea', muted: '#a3a6b0', accent: '#9fb8d9', accent2: '#d4af37', border: '#30333b', onAccent: '#101216' } },
   { id: 'arctic', name: 'Arctic Ice',
     light: { bg: '#f3f8fb', surface: '#ffffff', text: '#0f1d26', muted: '#5b7180', accent: '#2a7ab0', accent2: '#5c6bc0', border: '#dbe8f0', onAccent: '#ffffff' },
-    dark:  { bg: '#0a1016', surface: '#111a22', text: '#e6f1f7', muted: '#93a9b8', accent: '#8fd3ff', accent2: '#a9b4ff', border: '#1f2c38', onAccent: '#071018' } }
+    dark:  { bg: '#0a1016', surface: '#111a22', text: '#e6f1f7', muted: '#93a9b8', accent: '#8fd3ff', accent2: '#a9b4ff', border: '#1f2c38', onAccent: '#071018' } },
+  { id: 'paper-party', name: 'Paper Party',
+    light: { bg: '#cfeaff', surface: '#ffffff', text: '#21165a', muted: '#51478a', accent: '#c71f62', accent2: '#5b2fd6', border: '#d9d2f2', onAccent: '#ffffff' },
+    dark:  { bg: '#1a1147', surface: '#261a63', text: '#f5f0ff', muted: '#bdb2e6', accent: '#ff8fb8', accent2: '#ffd95e', border: '#43358a', onAccent: '#2a0a1c' } },
+  { id: 'boardroom', name: 'Boardroom',
+    light: { bg: '#f3f5f8', surface: '#ffffff', text: '#12213a', muted: '#4f5d75', accent: '#1d4f91', accent2: '#7a5800', border: '#d3dae4', onAccent: '#ffffff' },
+    dark:  { bg: '#0c1626', surface: '#142238', text: '#e8eef7', muted: '#9fb0c8', accent: '#8bb8f0', accent2: '#e0c25a', border: '#263a58', onAccent: '#0a1424' } },
+  { id: 'studio-paint', name: 'Studio Paint',
+    light: { bg: '#f3e9f2', surface: '#fffafe', text: '#2a1540', muted: '#6d5682', accent: '#b03a12', accent2: '#1c6f66', border: '#e2d0e4', onAccent: '#ffffff' },
+    dark:  { bg: '#1d1233', surface: '#281a44', text: '#f7ecff', muted: '#c0aedb', accent: '#ff9166', accent2: '#7fdcc4', border: '#523c78', onAccent: '#22103a' } },
+  { id: 'night-grid', name: 'Night Grid',
+    light: { bg: '#e6efec', surface: '#f8fcfa', text: '#07201c', muted: '#46635d', accent: '#3b6400', accent2: '#5646c2', border: '#c6d8d2', onAccent: '#ffffff' },
+    dark:  { bg: '#05090c', surface: '#0a1216', text: '#d9f7ee', muted: '#86aaa6', accent: '#c3ff3e', accent2: '#a79bff', border: '#21414a', onAccent: '#0a1400' } }
+];
+
+/* One-click newsletter looks. Each sets palette, mode, fonts, layout and details together. */
+NL.looks = [
+  { id: 'light', name: 'Light', theme: { palette: 'silver-mist', mode: 'light', bodyFont: 'georgia', headingFont: 'times' }, layout: 'classic', style: { headingStyle: 'rule', divider: 'line', mastheadStyle: 'plain', radius: 12, buttonStyle: 'filled', headerAlign: 'center', imageShadow: false } },
+  { id: 'dark', name: 'Dark', theme: { palette: 'midnight-gold', mode: 'dark', bodyFont: 'georgia', headingFont: 'times' }, layout: 'classic', style: { headingStyle: 'rule', divider: 'line', mastheadStyle: 'plain', radius: 12, buttonStyle: 'filled', headerAlign: 'center', imageShadow: false } },
+  { id: 'playful', name: 'Playful', theme: { palette: 'paper-party', mode: 'light', bodyFont: 'trebuchet', headingFont: 'trebuchet' }, layout: 'cards', style: { headingStyle: 'pill', divider: 'dots', mastheadStyle: 'band', radius: 24, buttonStyle: 'filled', headerAlign: 'center', imageShadow: true } },
+  { id: 'professional', name: 'Professional', theme: { palette: 'boardroom', mode: 'light', bodyFont: 'helvetica', headingFont: 'helvetica' }, layout: 'digest', style: { headingStyle: 'underline', divider: 'line', mastheadStyle: 'plain', radius: 3, buttonStyle: 'text', headerAlign: 'left', imageShadow: false } },
+  { id: 'artistic', name: 'Artistic', theme: { palette: 'studio-paint', mode: 'dark', bodyFont: 'palatino', headingFont: 'palatino' }, layout: 'magazine', style: { headingStyle: 'plain', divider: 'accent', mastheadStyle: 'boxed', radius: 18, buttonStyle: 'outline', headerAlign: 'center', imageShadow: true } },
+  { id: 'techno', name: 'Techno', theme: { palette: 'night-grid', mode: 'dark', bodyFont: 'verdana', headingFont: 'mono' }, layout: 'spotlight', style: { headingStyle: 'numbered', divider: 'line', mastheadStyle: 'boxed', radius: 0, buttonStyle: 'outline', headerAlign: 'left', imageShadow: false } }
 ];
 
 /* Email-safe font stacks (no web fonts needed in inboxes) */
@@ -89,16 +111,23 @@ NL.sectionTemplates = [
 ];
 
 NL.aiProviders = [
-  { id: 'manual', name: 'Any AI tool (copy prompt, paste reply)', base: '', model: '', key: false },
-  { id: 'claude-artifact', name: 'Claude (built in when opened on claude.ai)', base: '', model: '', key: false },
-  { id: 'anthropic', name: 'Anthropic API (Claude)', base: 'https://api.anthropic.com/v1', model: 'claude-sonnet-5-5', key: true },
-  { id: 'openai', name: 'OpenAI API', base: 'https://api.openai.com/v1', model: 'gpt-4o-mini', key: true },
-  { id: 'openrouter', name: 'OpenRouter', base: 'https://openrouter.ai/api/v1', model: 'openrouter/auto', key: true },
-  { id: 'gemini', name: 'Google Gemini API', base: 'https://generativelanguage.googleapis.com/v1beta', model: 'gemini-2.5-flash', key: true },
-  { id: 'ollama', name: 'Ollama (local)', base: 'http://localhost:11434/v1', model: 'llama3.1', key: false },
-  { id: 'lmstudio', name: 'LM Studio (local)', base: 'http://localhost:1234/v1', model: 'local-model', key: false },
-  { id: 'custom', name: 'Custom OpenAI-compatible endpoint', base: 'https://', model: '', key: true }
+  { id: 'manual', name: 'Any AI tool (copy prompt, paste reply)', base: '', model: '', key: false, cost: 'free' },
+  { id: 'chrome', name: 'Chrome built-in AI (runs on your computer)', base: '', model: '', key: false, cost: 'free' },
+  { id: 'claude-artifact', name: 'Claude (built in when opened on claude.ai)', base: '', model: '', key: false, cost: 'plan' },
+  { id: 'anthropic', name: 'Anthropic API (Claude)', base: 'https://api.anthropic.com/v1', model: 'claude-sonnet-5-5', key: true, cost: 'billed' },
+  { id: 'openai', name: 'OpenAI API', base: 'https://api.openai.com/v1', model: 'gpt-4o-mini', key: true, cost: 'billed' },
+  { id: 'openrouter', name: 'OpenRouter', base: 'https://openrouter.ai/api/v1', model: 'openrouter/auto', key: true, cost: 'billed' },
+  { id: 'gemini', name: 'Google Gemini API', base: 'https://generativelanguage.googleapis.com/v1beta', model: 'gemini-2.5-flash', key: true, cost: 'billed' },
+  { id: 'ollama', name: 'Ollama (local)', base: 'http://localhost:11434/v1', model: 'llama3.1', key: false, cost: 'free' },
+  { id: 'lmstudio', name: 'LM Studio (local)', base: 'http://localhost:1234/v1', model: 'local-model', key: false, cost: 'free' },
+  { id: 'custom', name: 'Custom OpenAI-compatible endpoint', base: 'https://', model: '', key: true, cost: 'billed' }
 ];
+
+NL.aiCost = {
+  free: 'Free. Nothing is billed by this app or by the model.',
+  plan: 'Uses the message allowance of your own Claude plan.',
+  billed: 'This provider may bill your own account. Some offer a free tier. The app itself never charges.'
+};
 
 NL.ui = NL.ui || {};
 NL.slug = s => String(s || 'newsletter').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'newsletter';

@@ -23,6 +23,7 @@ NL.ai = {
       const r = await NL.ai.sampleFn(NL.ai.system + '\n\n' + prompt, { modelTier: 'default' });
       return r.text;
     }
+    if (p === 'chrome') return NL.ai.chrome(prompt);
     if (def.key && !cfg.apiKey) throw new Error('Add an API key for ' + def.name + ' in AI settings.');
     let res, data;
     if (p === 'anthropic') {
@@ -52,6 +53,15 @@ NL.ai = {
     });
     data = await NL.ai._json(res);
     return ((data.choices || [])[0] || { message: { content: '' } }).message.content;
+  },
+
+  /* Chrome's on-device model. Free, private, and works offline once Chrome has downloaded it. */
+  async chrome(prompt) {
+    const LM = window.LanguageModel, opts = { expectedInputs: [{ type: 'text', languages: ['en'] }], expectedOutputs: [{ type: 'text', languages: ['en'] }] };
+    const ready = LM ? await LM.availability(opts) : 'unavailable';
+    if (ready === 'unavailable') throw new Error('This browser has no built-in AI. Use a recent desktop Chrome, or pick another free option in AI settings.');
+    const s = await LM.create(Object.assign({ initialPrompts: [{ role: 'system', content: NL.ai.system }] }, opts));
+    try { return await s.prompt(prompt); } finally { s.destroy(); }
   },
 
   async _json(res) {

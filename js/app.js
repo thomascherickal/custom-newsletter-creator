@@ -567,7 +567,7 @@
   }
   const cleanSub = s => ({ id: uid(), include: true, title: String(s.title || 'Section'), body: String(s.body || ''), link: /^https?:\/\//.test(s.link || '') ? s.link : '', linkLabel: String(s.linkLabel || ''), image: null });
   async function openAiSettings() {
-    const opts = NL.aiProviders.filter(p => p.id !== 'claude-artifact' || NL.ai.sampleFn);
+    const opts = NL.aiProviders;
     const a = state.ai, def = NL.aiProviders.find(p => p.id === a.provider) || {};
     const r = await modal('AI settings', '<p class="small muted">Pick the AI you already use. Keys stay in this browser and go only to the provider you choose.</p>'
       + '<label class="field"><span>Provider</span><select name="provider" id="aiProv">' + opts.map(p => '<option value="' + p.id + '"' + (p.id === a.provider ? ' selected' : '') + '>' + esc(p.name) + (p.cost === 'free' ? ' - free' : '') + '</option>').join('') + '</select></label><p class="small" id="aiCost" style="margin-bottom:12px">' + NL.aiCost[def.cost || 'billed'] + '</p>'
@@ -975,11 +975,6 @@
     window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => { /* not available here */ }));
   }
   if (window.claude && typeof window.claude.use === 'function') {
-    window.claude.use('sample').then(fn => {
-      if (!fn) return;
-      NL.ai.sampleFn = fn;
-      if (!state.ai.chosen && state.ai.provider === 'manual') { state.ai.provider = 'claude-artifact'; save(); if (state.stage === 6) renderStage(); }
-    }).catch(() => {});
     window.claude.use('downloads').then(d => { if (d) NL.cap.downloads = d; }).catch(() => {});
   }
   window.addEventListener('hashchange', () => { const m = location.hash.match(/^#stage-([1-6])$/); if (m && +m[1] !== state.stage) go(+m[1], true); });
@@ -1005,7 +1000,8 @@
       if (fresh) { try { await NL.library.save(saved, 'Draft before starting fresh'); toast('Your earlier draft is in the library'); } catch (e) { fresh = false; toast('Kept your draft open, because it could not be saved to the library.', true); } }
       if (fresh) { const n = NL.sampleState(); n.ai = saved.ai; n.kit = saved.kit; n.suppress = saved.suppress; state = n; } else { const at = location.hash ? state.stage : saved.stage; state = saved; state.stage = at || 1; }
     }
-    if (window.claude && NL.ai.sampleFn && !state.ai.chosen && state.ai.provider === 'manual') state.ai.provider = 'claude-artifact';
+    /* A provider that no longer exists (such as the old built-in Claude) falls back to copy and paste. */
+    if (!NL.aiProviders.some(p => p.id === state.ai.provider)) state.ai.provider = 'manual';
     booted = true;
     undoStack.length = 0;
     renderStage(); renderRail(); snapshot(); save();

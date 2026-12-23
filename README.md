@@ -67,6 +67,8 @@ npm test
 | Webhook | POSTs the issue as JSON to Zapier, Make, n8n or your server | An endpoint that accepts browser requests (CORS) |
 | Export | HTML, Markdown, plain text and a project file | Nothing |
 
+Cloud AI providers connect with your own API key only. The app never uses the allowance of an AI subscription, such as a Claude plan.
+
 API keys stay in the browser. They are saved only if you tick "Remember the key on this device", encrypted with your PIN, and are never written into project files, stage files or backups.
 
 ## Files

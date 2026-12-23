@@ -3,7 +3,6 @@ window.NL = window.NL || {};
 
 /* ---------------- AI ---------------- */
 NL.ai = {
-  sampleFn: null,          // set when opened as a claude.ai artifact with the "sample" capability
   manualHandler: null,     // set by the app: (prompt) => Promise<string>
 
   system: 'You are an expert newsletter editor. Write clear, warm, skimmable copy. Use plain language, short paragraphs and concrete details. ' +
@@ -17,11 +16,6 @@ NL.ai = {
     if (p === 'manual') {
       if (!NL.ai.manualHandler) throw new Error('Manual mode is not available.');
       return NL.ai.manualHandler(NL.ai.system + '\n\n' + prompt);
-    }
-    if (p === 'claude-artifact') {
-      if (!NL.ai.sampleFn) throw new Error('Built-in Claude is only available when this app is opened on claude.ai. Pick another provider in AI settings.');
-      const r = await NL.ai.sampleFn(NL.ai.system + '\n\n' + prompt, { modelTier: 'default' });
-      return r.text;
     }
     if (p === 'chrome') return NL.ai.chrome(prompt);
     if (def.key && !cfg.apiKey) throw new Error('Add an API key for ' + def.name + ' in AI settings.');

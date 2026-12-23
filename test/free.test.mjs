@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync, existsSync } from 'node:fs';
-import { read, root } from './app.mjs';
+import { openApp, read, root } from './app.mjs';
 
 test('workflows use only standard GitHub runners, which are free for public repositories', () => {
   const dir = '.github/workflows/'; const files = readdirSync(new URL(dir, root)); assert.ok(files.length);
@@ -30,4 +30,19 @@ test('every file is in the offline list, and every listed file exists', () => {
 
 test('no password, hash or key is stored in the source', () => {
   for (const f of readdirSync(new URL('js/', root))) assert.doesNotMatch(read('js/' + f), /\b[0-9a-f]{64}\b/, f);
+});
+
+test('AI never runs on a subscription: cloud providers need an API key, and no plan hook exists', async () => {
+  for (const f of readdirSync(new URL('js/', root))) assert.doesNotMatch(read('js/' + f), /claude-artifact|sampleFn|use\(\s*['"]sample['"]|claude\.complete|cost: 'plan'/, f);
+  const a = await openApp();
+  for (const p of a.NL.aiProviders) assert.ok(p.key || ['manual', 'chrome', 'ollama', 'lmstudio', 'custom'].includes(p.id), p.id + ' must need an API key');
+  a.close();
+});
+
+test('a draft saved with the old built-in Claude option falls back to copy and paste', async () => {
+  const a = await openApp(); await a.signUp(); await a.ready();
+  const f = await a.NL.vault.readJSON('store/stage-6.json'); f.ai.provider = 'claude-artifact'; await a.NL.vault.writeJSON('store/stage-6.json', f);
+  const b = await openApp({ idb: a.idb, local: a.local() }); await b.signIn(); await b.continueDraft();
+  assert.equal((await b.NL.vault.readJSON('store/stage-6.json')).ai.provider, 'manual');
+  assert.deepEqual(b.errors, []); a.close(); b.close();
 });

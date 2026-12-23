@@ -34,25 +34,36 @@ NL.luma = function (hex) {
   return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2];
 };
 
-/* Apply colour changes for the current scheme. Light mode darkens accents so text stays readable on grey. */
+/* Move a colour toward `pole` (black or white) by the smallest step that reads at `min`:1 on every surface. Hue is kept. */
+NL.fitColor = function (c, surfaces, pole, min) {
+  for (let i = 0; i < 100; i++) { const x = NL.colorMix(c, pole, i / 100); if (surfaces.every(s => NL.contrast(x, s) >= min)) return x; }
+  return pole;
+};
+
+/* Apply colour changes for the current scheme. Surfaces follow the background actually chosen, and every colour is fitted to them. */
 NL.applyAppColors = function (colors, theme) {
-  const root = document.documentElement.style;
-  const keys = ['--bg', '--panel', '--panel2', '--line', '--cyan', '--mag', '--lime', '--gold', '--on-pri'];
-  keys.forEach(k => root.removeProperty(k));
+  const html = document.documentElement, root = html.style, mix = NL.colorMix, white = '#ffffff', black = '#000000';
+  ['--bg', '--panel', '--panel2', '--line', '--edge', '--ink', '--mute', '--cyan', '--mag', '--lime', '--gold', '--warn', '--bad', '--on-pri', '--backdrop', 'color-scheme'].forEach(k => root.removeProperty(k));
   if (!colors) return;
-  const mix = NL.colorMix;
-  if (theme === 'light') {
-    const bg = colors.lightBg || '#e4e5e9';
-    const dk = c => NL.luma(c) > 0.18 ? mix(c, '#000000', 0.42) : c;
-    root.setProperty('--bg', bg); root.setProperty('--panel', mix(bg, '#ffffff', 0.55)); root.setProperty('--panel2', mix(bg, '#ffffff', 0.25)); root.setProperty('--line', mix(bg, '#000000', 0.13));
-    root.setProperty('--cyan', dk(colors.primary)); root.setProperty('--mag', dk(colors.secondary)); root.setProperty('--lime', dk(colors.success)); root.setProperty('--gold', dk(colors.link));
-    root.setProperty('--on-pri', NL.luma(dk(colors.primary)) > 0.45 ? '#000000' : '#ffffff');
-  } else {
-    const bg = colors.darkBg || '#000000';
-    root.setProperty('--bg', bg); root.setProperty('--panel', mix(bg, '#ffffff', 0.035)); root.setProperty('--panel2', mix(bg, '#ffffff', 0.07)); root.setProperty('--line', mix(bg, '#ffffff', 0.14));
-    root.setProperty('--cyan', colors.primary); root.setProperty('--mag', colors.secondary); root.setProperty('--lime', colors.success); root.setProperty('--gold', colors.link);
-    root.setProperty('--on-pri', NL.luma(colors.primary) > 0.45 ? '#000000' : '#ffffff');
-  }
+  const css = getComputedStyle(html), themeBg = css.getPropertyValue('--bg').trim(), own = k => css.getPropertyValue(k).trim() || '#808080';
+  const bg = mix(theme === 'light' ? colors.lightBg || '#e4e5e9' : colors.darkBg || black, black, 0);
+  const light = NL.contrast(bg, black) > NL.contrast(bg, white), pole = light ? black : white;
+  /* On a mid-grey even white text only just reads, so pull the panels back toward the background until it does. */
+  const lift = t => { while (t > 0.002 && NL.contrast(mix(bg, white, t), pole) < 4.5) t *= 0.8; return mix(bg, white, t > 0.002 ? t : 0); };
+  const panel = lift(light ? 0.55 : 0.035), panel2 = lift(light ? 0.25 : 0.07), line = mix(bg, pole, light ? 0.13 : 0.14);
+  const fit = (c, min) => NL.fitColor(c, [bg, panel, panel2], pole, min), text = c => fit(c, 4.5);
+  /* On a light theme bright accents start a good step darker, as they always have. */
+  const accent = c => text(light && theme === 'light' && NL.luma(c) > 0.18 ? mix(c, black, 0.42) : c), pri = accent(colors.primary);
+  const set = {
+    '--bg': bg, '--panel': panel, '--panel2': panel2, '--line': line, '--edge': fit(line, 3),
+    '--ink': fit(own('--ink'), 7), '--mute': text(own('--mute')), '--warn': text(own('--warn')), '--bad': text(own('--bad')),
+    '--cyan': pri, '--mag': accent(colors.secondary), '--lime': accent(colors.success), '--gold': accent(colors.link),
+    '--on-pri': NL.contrast(pri, white) >= 4.5 ? white : black
+  };
+  Object.keys(set).forEach(k => root.setProperty(k, set[k]));
+  /* The theme's painted backdrop only suits its own background; native controls follow the real one. */
+  if (bg !== themeBg) root.setProperty('--backdrop', 'none');
+  root.setProperty('color-scheme', light ? 'light' : 'dark');
 };
 
 NL.ext.push(function (ctx) {

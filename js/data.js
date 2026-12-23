@@ -113,7 +113,6 @@ NL.sectionTemplates = [
 NL.aiProviders = [
   { id: 'manual', name: 'Any AI tool (copy prompt, paste reply)', base: '', model: '', key: false, cost: 'free' },
   { id: 'chrome', name: 'Chrome built-in AI (runs on your computer)', base: '', model: '', key: false, cost: 'free' },
-  { id: 'claude-artifact', name: 'Claude (built in when opened on claude.ai)', base: '', model: '', key: false, cost: 'plan' },
   { id: 'anthropic', name: 'Anthropic API (Claude)', base: 'https://api.anthropic.com/v1', model: 'claude-sonnet-5-5', key: true, cost: 'billed' },
   { id: 'openai', name: 'OpenAI API', base: 'https://api.openai.com/v1', model: 'gpt-4o-mini', key: true, cost: 'billed' },
   { id: 'openrouter', name: 'OpenRouter', base: 'https://openrouter.ai/api/v1', model: 'openrouter/auto', key: true, cost: 'billed' },
@@ -125,7 +124,6 @@ NL.aiProviders = [
 
 NL.aiCost = {
   free: 'Free. Nothing is billed by this app or by the model.',
-  plan: 'Uses the message allowance of your own Claude plan.',
   billed: 'This provider may bill your own account. Some offer a free tier. The app itself never charges.'
 };
 

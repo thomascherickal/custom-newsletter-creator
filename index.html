@@ -18,7 +18,7 @@
 <header class="top">
   <div class="bar">
     <div class="brand">
-      <a href="#stage-1" aria-label="Custom Newsletter Creator home"><img src="icons/df-logo.jpg" alt="The Digital Futurist logo" width="44" height="44"></a>
+      <a href="#stage-1" aria-label="Custom Newsletter Creator home"><img src="icons/icon.svg" alt="" width="44" height="44"></a>
       <span><b>Custom Newsletter Creator</b><small>by <a href="https://thedigitalfuturist.com" target="_blank" rel="noopener">The Digital Futurist</a></small></span>
     </div>
     <div class="tools">
@@ -28,7 +28,8 @@
       <button class="btn sm" data-act="openLibrary">Library</button>
       <button class="btn sm" data-act="openProject">Project</button>
       <button class="btn sm" data-act="openAi">AI settings</button>
-      <button class="btn sm" data-act="openAppearance"><i class="theme-dot"></i><span class="sr">Theme: </span><span id="themeName">Dark</span></button>
+      <span class="strip" id="themeStrip" role="group" aria-label="App theme"></span>
+      <button class="btn sm" data-act="openAppearance">Theme: <span id="themeName">Dark</span></button>
       <button class="btn sm" data-act="openAccount">Account</button>
       <button class="btn sm ghost" data-act="lockApp">Lock</button>
     </div>
@@ -55,6 +56,7 @@
 <script src="js/render.js"></script>
 <script src="js/integrations.js"></script>
 <script src="js/appearance.js"></script>
+<script src="js/themestrip.js"></script>
 <script src="js/lists.js"></script>
 <script src="js/sponsors.js"></script>
 <script src="js/vault.js"></script>

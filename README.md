@@ -25,7 +25,7 @@ An 8-digit PIN keeps out anyone who picks up your device. It would not stop a de
 
 ## App Features
 
-- **Six app themes:** Light, Dark, Playful, Professional, Artistic and Techno. Each has its own type, shape and backdrop, and you can change the colours of any of them
+- **Six app themes:** Light, Dark, Playful, Professional, Artistic and Techno. Each has its own type, shape and backdrop, picked with one tap from the header or the sign-in screen. Text always reaches 4.5:1 contrast and control outlines 3:1, including with your own colours
 - **Find:** Ctrl or Cmd + K jumps to any stage, action, theme or section
 - **Library:** keep finished issues, templates or a second newsletter. Your current draft is always kept before another one opens
 - **Ideas:** save links and thoughts, then add them as sections. On a phone, the installed app appears in the Share menu
@@ -82,6 +82,7 @@ js/catalog.js            162 categories x 5 subcategories, NSFW guard, social pl
 js/render.js             Email-safe newsletter renderer, sponsor block, Markdown and text export
 js/integrations.js       AI providers, Kit v4 API, webhook payload
 js/appearance.js         App theme picker and custom colours
+js/themestrip.js         One-tap theme swatches in the header and on the sign-in screen
 js/lists.js              Import checks, permission tracking, consent log
 js/sponsors.js           Stage 4: sponsor roster and one-per-day calendar
 js/vault.js              Users, PINs, encryption and storage
@@ -97,7 +98,7 @@ js/app.js                Six-stage workflow UI
 fonts/                   Bundled fonts (SIL Open Font License, see fonts/LICENSES.txt)
 test/                    Automated tests, including the zero-cost guard
 docs/                    Ten-phase plan and decision records
-icons/                   App icons and The Digital Futurist logo
+icons/                   App icon, and The Digital Futurist logo for newsletters
 LICENSE                  MIT license
 ```
 

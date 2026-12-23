@@ -950,7 +950,7 @@
     const host = $('#stage');
     const active = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.bind : null;
     host.innerHTML = [null, s1, s2, s3, () => NL.ui.sponsors(ctx), s4, s5][state.stage]()
-      + '<p class="credit"><img src="icons/df-logo.jpg" alt="" width="28" height="28"> Built by The Digital Futurist - <a href="https://thomascherickal.com" target="_blank" rel="noopener">thomascherickal.com</a> and <a href="https://thedigitalfuturist.com" target="_blank" rel="noopener">thedigitalfuturist.com</a> &middot; <a href="#" data-act="shortcuts">Keyboard shortcuts</a></p>';
+      + '<p class="credit"><img src="icons/icon.svg" alt="" width="28" height="28"> Built by The Digital Futurist - <a href="https://thomascherickal.com" target="_blank" rel="noopener">thomascherickal.com</a> and <a href="https://thedigitalfuturist.com" target="_blank" rel="noopener">thedigitalfuturist.com</a> &middot; <a href="#" data-act="shortcuts">Keyboard shortcuts</a></p>';
     syncUndo();
     if (active) { const el = host.querySelector('[data-bind="' + active + '"]'); if (el && el.type !== 'checkbox') el.focus(); }
     if (state.stage === 5) drawPreview();
@@ -962,6 +962,8 @@
     root.dataset.theme = t.scheme; root.dataset.look = t.id;
     NL.applyAppColors((prefs.appColorsBy || {})[t.id] || null, t.scheme);
     const b = $('#themeName'); if (b) b.textContent = t.name;
+    const strip = $('#themeStrip'); if (strip && !strip.children.length) strip.innerHTML = NL.ui.themeStrip();
+    NL.ui.syncThemeStrips();
     const meta = document.querySelector('meta[name=theme-color]'); if (meta) meta.content = getComputedStyle(root).getPropertyValue('--bg').trim() || '#000000';
   }
 

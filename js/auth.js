@@ -34,7 +34,7 @@ window.NL = window.NL || {};
   /* ---------- screens ---------- */
   const pinField = (id, label, auto) => '<label class="field"><span>' + label + '</span><input class="pin" type="password" id="' + id + '" inputmode="numeric" maxlength="8" required autocomplete="' + auto + '"></label>';
   function brand(title, hint) {
-    return '<div class="auth-brand"><img src="icons/df-logo.jpg" alt="The Digital Futurist logo" width="48" height="48"><div><p class="small muted">Custom Newsletter Creator</p><h1 id="authTitle">' + title + '</h1></div></div><p class="auth-hint">' + hint + '</p>';
+    return '<div class="auth-brand"><img src="icons/icon.svg" alt="" width="56" height="56"><div><p class="small muted">Custom Newsletter Creator</p><h1 id="authTitle">' + title + '</h1></div></div><p class="auth-hint">' + hint + '</p>';
   }
   function show(next) {
     mode = next;
@@ -47,7 +47,7 @@ window.NL = window.NL || {};
       + '<p id="authErr" class="auth-err" role="alert"></p>'
       + '<button type="submit" class="btn pri" id="authSubmit">' + c.go + '</button>'
       + '<div class="auth-links">' + (mode === 'login' ? '<button type="button" data-mode="forgot">Forgot PIN?</button><button type="button" data-mode="create">Add another user</button>' : '<button type="button" data-mode="login" id="authBack">Back to sign in</button>') + '</div>'
-      + '<p class="small muted">Your email only names your folder on this device. Nothing is sent anywhere, and there is nothing to pay for.</p></form>';
+      + '<p class="small muted">Your email only names your folder on this device. Nothing is sent anywhere, and there is nothing to pay for.</p></form><div class="strip auth-strip" role="group" aria-label="App theme">' + NL.ui.themeStrip() + '</div>';
     NL.vault.hasUsers().then(yes => { const b = $('authBack'); if (b) b.hidden = !yes; });
     ($(email ? (mode === 'forgot' ? 'authCode' : 'authPin') : 'authEmail')).focus();
     showWait();

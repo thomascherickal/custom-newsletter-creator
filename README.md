@@ -98,7 +98,7 @@ fonts/                   Bundled fonts (SIL Open Font License, see fonts/LICENSE
 test/                    Automated tests, including the zero-cost guard
 docs/                    Ten-phase plan and decision records
 icons/                   App icons and The Digital Futurist logo
-LICENSE                  Proprietary closed-source license (All Rights Reserved)
+LICENSE                  MIT license
 ```
 
 ## Notes
@@ -109,4 +109,4 @@ LICENSE                  Proprietary closed-source license (All Rights Reserved)
 
 ## License
 
-Proprietary and closed-source software. Copyright (c) 2026 Thomas Cherickal (The Digital Futurist). All rights reserved. See [LICENSE](LICENSE) for full terms.
+Released under the [MIT License](LICENSE). Copyright (c) 2026 Thomas Cherickal (The Digital Futurist). Free to use, copy, modify and distribute.

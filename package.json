@@ -3,7 +3,7 @@
   "version": "2.0.0",
   "private": true,
   "description": "Six-stage newsletter builder. The app itself has no dependencies and no build step; these are for tests only.",
-  "license": "SEE LICENSE IN LICENSE",
+  "license": "MIT",
   "scripts": {
     "start": "python3 -m http.server 8080",
     "test": "node --test --test-force-exit test/*.test.mjs"

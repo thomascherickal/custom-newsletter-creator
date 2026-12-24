@@ -84,8 +84,9 @@ NL.vault = (function () {
   const users = async () => (await files.list('users/')).filter(p => p.endsWith('/account.json')).map(p => p.split('/')[1]);
   const hasUsers = async () => (await users()).length > 0;
   function checkPin(pin) {
+    /* Any 8 digits are allowed, simple ones such as 11111111 or 12345678 included (owner's choice, Dec 2026).
+       weakPin() is still used so the generated reset PIN is never a simple pattern. */
     if (!PIN.test(pin)) throw new Error('Choose a PIN of exactly 8 digits.');
-    if (weakPin(pin)) throw new Error('That PIN is easy to guess. Avoid repeats and runs such as 11111111 or 12345678.');
   }
   async function readAccount(email) {
     const id = await userId(email), text = await files.read(accountPath(id));

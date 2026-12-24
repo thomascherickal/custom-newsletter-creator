@@ -63,9 +63,11 @@ test('five wrong tries start a wait that a reload does not clear', async () => {
   a.close(); b.close(); d.close();
 });
 
-test('weak PINs are refused and random PINs are 8 digits', async () => {
+test('only 8 digits are required: simple PINs work, and random PINs are 8 digits', async () => {
   const a = await openApp(), V = a.NL.vault;
-  for (const p of ['1234567', '123456789', '11111111', '12345678', '87654321', '12121212', '20262026']) await assert.rejects(V.create('x@y.com', p), /PIN/, p);
+  for (const p of ['1234567', '123456789', '1234abcd', '']) await assert.rejects(V.create('x@y.com', p), /PIN/, p);
+  const simple = ['11111111', '12345678', '87654321', '12121212', '20262026', '00000000'];
+  for (const [i, p] of simple.entries()) { await V.create('s' + i + '@y.com', p); await V.signIn('s' + i + '@y.com', p); }
   for (let i = 0; i < 200; i++) assert.match(V.randomPin(), /^\d{8}$/);
   a.close();
 });

@@ -86,17 +86,17 @@ test('phones and tablets: safe areas, 44px touch targets, 16px fields and no fix
   for (const [, rule] of app.matchAll(/\{([^{}]*)\}/g)) for (const m of rule.matchAll(/(?:^|[;\s])(?:min-)?width:\s*(\d+)px/g)) assert.ok(+m[1] <= 320 || /max-width: 100%/.test(rule), 'fixed width ' + m[1] + 'px in ' + rule.trim());
 });
 
-test('a first visit opens in Professional, before and after sign-in, and a saved theme still wins', async () => {
+test('a first visit opens in Dark, before and after sign-in, and a saved theme still wins', async () => {
   const a = await openApp(), h = a.w.document.documentElement;
-  assert.equal(h.dataset.look, 'professional'); assert.equal(h.dataset.theme, 'light');
-  assert.equal(a.$('#authCard .swatch[aria-pressed=true]').dataset.v, 'professional');
+  assert.equal(h.dataset.look, 'dark'); assert.equal(h.dataset.theme, 'dark');
+  assert.equal(a.$('#authCard .swatch[aria-pressed=true]').dataset.v, 'dark');
   await a.signUp(); await a.ready();
-  assert.equal(h.dataset.look, 'professional'); assert.equal(a.$('#themeName').textContent, 'Professional');
-  a.act('openAppearance'); assert.equal(a.$('.theme-card[aria-pressed=true]').dataset.look, 'professional'); a.click('[data-mbtn=close]');
+  assert.equal(h.dataset.look, 'dark'); assert.equal(a.$('#themeName').textContent, 'Dark');
+  a.act('openAppearance'); assert.equal(a.$('.theme-card[aria-pressed=true]').dataset.look, 'dark'); a.click('[data-mbtn=close]');
   assert.deepEqual(a.errors, []); a.close();
   const b = await openApp({ local: { 'cnc-prefs-v1': JSON.stringify({ appTheme: 'techno' }) } });
   assert.equal(b.w.document.documentElement.dataset.look, 'techno'); b.close();
-  assert.match(read('index.html'), /<html lang="en" data-theme="light" data-look="professional">/);
+  assert.match(read('index.html'), /<html lang="en" data-theme="dark" data-look="dark">/);
 });
 
 test('on tablets and phones the stage 5 design controls fold into one bar', async () => {

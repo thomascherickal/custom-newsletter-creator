@@ -1,4 +1,4 @@
-/* Custom Newsletter Creator - command palette (Ctrl or Cmd + K): every stage, action, theme and section. */
+/* Custom Newsletter Creator - command palette (Ctrl or Cmd + K): every stage, action, theme, section and all 500 topics. */
 window.NL = window.NL || {};
 NL.ext = NL.ext || [];
 
@@ -24,13 +24,16 @@ NL.ext.push(function (ctx) {
     NL.appThemes.forEach(t => out.push({ label: t.name, group: 'App theme', run: () => A.setAppTheme(t.id) }));
     NL.looks.forEach(l => out.push({ label: l.name, group: 'Newsletter look', run: () => A.applyLook({ dataset: { v: l.id } }) }));
     ctx.state.topics.forEach(t => t.subs.forEach(s => out.push({ label: s.title || 'Untitled section', group: t.title, run: () => { ctx.go(2); const el = Array.from(document.querySelectorAll('.sub-h input[type=text]')).find(i => i.value === s.title); if (el) { el.scrollIntoView({ block: 'center' }); el.focus(); } } })));
+    /* Every catalogue topic, last, so stages and actions lead. searchCommands shows only the top 40 matches. */
+    const have = new Set(ctx.state.topics.map(t => t.title.toLowerCase()));
+    (NL.categories || []).forEach(c => out.push({ label: c.name, group: (have.has(c.name.toLowerCase()) ? 'Remove topic' : 'Add topic') + ' \u00b7 ' + c.group, run: () => A.toggleTopic({ dataset: { title: c.name } }) }));
     return out;
   }
   A.openCommands = function () {
     if (document.querySelector('.scrim')) return;
     const all = commands(), back = document.activeElement; let hits = all, at = 0;
     const scrim = document.createElement('div'); scrim.className = 'scrim';
-    scrim.innerHTML = '<div class="modal cmd" role="dialog" aria-modal="true" aria-label="Commands"><input type="text" role="combobox" aria-expanded="true" aria-controls="cmdList" aria-label="Find a stage, action, theme or section" placeholder="Find a stage, action, theme or section" autocomplete="off"><ul id="cmdList" role="listbox"></ul></div>';
+    scrim.innerHTML = '<div class="modal cmd" role="dialog" aria-modal="true" aria-label="Commands"><input type="text" role="combobox" aria-expanded="true" aria-controls="cmdList" aria-label="Find a stage, action, theme, section or topic" placeholder="Find a stage, action, theme, section or topic" autocomplete="off"><ul id="cmdList" role="listbox"></ul></div>';
     document.body.appendChild(scrim);
     const input = scrim.querySelector('input'), ul = scrim.querySelector('ul');
     const close = () => { scrim.remove(); if (back && back.isConnected) back.focus(); };

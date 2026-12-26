@@ -246,15 +246,10 @@
       + '</div><span>' + esc(p.name) + '</span></button>';
     const fontSel = (bind, val) => '<select data-bind="' + bind + '">' + NL.fonts.map(f => '<option value="' + f.id + '"' + (f.id === val ? ' selected' : '') + '>' + esc(f.name) + '</option>').join('') + '</select>';
     return head(1, 'Name your newsletter, pick its topics and its look, then gather images.')
-      + '<div class="grid2"><section class="card"><h2>Basics</h2><p class="hint">This becomes the masthead of every issue.</p><div class="fields">'
+      + '<section class="card"><h2>Basics</h2><p class="hint">This becomes the masthead of every issue.</p><div class="fields">'
       + field('Newsletter name', 'meta.name', 'text') + field('Tagline', 'meta.tagline', 'text') + field('Author or organisation', 'meta.author', 'text')
       + field('Issue number', 'meta.issue', 'number') + field('Issue date', 'meta.date', 'date') + '</div></section>'
-      + '<section class="card"><h2>Topics</h2><p class="hint">Tap to add or remove. Any subject works, so add your own too.</p>'
-      + '<input type="search" id="topicFilter" placeholder="Filter ' + NL.topicPresets.length + ' topics..." aria-label="Filter topics" style="margin-bottom:8px">'
-      + '<div class="chips">'
-      + NL.topicPresets.map(t => '<button class="chip" data-act="toggleTopic" data-title="' + esc(t) + '" aria-pressed="' + chosen.has(t.toLowerCase()) + '">' + esc(t) + '</button>').join('')
-      + '</div><div class="row"><input type="text" id="customTopic" placeholder="Custom topic, for example Chennai food walks" aria-label="Custom topic" style="flex:1 1 220px"><button class="btn pri" data-act="addTopic">Add topic</button></div>'
-      + '<ol class="chosen">' + (state.topics.length ? state.topics.map((t, i) => '<li><span>' + esc(t.title) + '<br><small class="muted" style="font-weight:400">' + esc(t.subs.map(x => x.title).join(', ') || 'No sections yet') + '</small></span><small class="muted">' + t.subs.length + ' sections</small><button class="btn sm ghost" data-act="removeTopic" data-i="' + i + '" aria-label="Remove ' + esc(t.title) + '">Remove</button></li>').join('') : '<li class="muted">No topics yet. Pick at least one above.</li>') + '</ol></section></div>'
+      + topicPicker(chosen)
       + '<section class="card" style="margin-top:16px"><div class="row"><div><h2>Theme</h2><p class="hint" style="margin:4px 0 0">Every palette has a light and a dark version. Auto follows the reader\'s device where the email app supports it.</p></div><span class="spacer"></span>'
       + seg('setMode', [['light', 'Light'], ['dark', 'Dark'], ['auto', 'Auto']], state.theme.mode) + '</div>'
       + '<div class="looks" role="group" aria-label="One-click looks">' + NL.looks.map(l => '<button class="btn" data-act="applyLook" data-v="' + l.id + '"><i class="theme-dot" data-look="' + l.id + '"></i>' + l.name + '</button>').join('') + '</div><p class="small muted" style="margin-top:8px">A look sets the palette, fonts, layout and details in one go. Fine-tune it below or in stage 5.</p>'
@@ -265,6 +260,41 @@
       + '<section class="card" style="margin-top:16px"><div class="row"><div><h2>Images</h2><p class="hint" style="margin:4px 0 0">Upload your own, paste a link, search free Openverse images or generate a cover in your theme colours.</p></div><span class="spacer"></span><button class="btn mag" data-act="autoCovers">Generate covers for topics without one</button></div>'
       + '<div class="slots" style="margin-top:12px">' + imgSlot('hero', 'Header image') + state.topics.map((t, i) => imgSlot('topics.' + i + '.image', t.title)).join('') + '</div>'
       + '<p class="small muted" style="margin-top:10px">For sending, linked images (https URLs) are the safest. Uploaded and generated images are embedded in the file, and some inboxes such as Gmail hide embedded images.</p></section>';
+  }
+  /* Stage 1 topic picker: 25 collapsible categories of 20 topics, a live search across all 500,
+     and a Selected summary. The search filters by hiding chips, so typing never re-renders. */
+  const topicUi = { q: '', open: {} };
+  const topicHit = (q, title, group) => { const hay = (title + ' ' + group).toLowerCase(); return q.split(/\s+/).filter(Boolean).every(w => hay.includes(w)); };
+  function topicPicker(chosen) {
+    const q = topicUi.q.trim().toLowerCase(), n = state.topics.length;
+    const groups = NL.topicGroups.map(g => {
+      const picked = g.topics.filter(t => chosen.has(t.toLowerCase())).length;
+      const hits = q ? g.topics.filter(t => topicHit(q, t, g.name)).length : g.topics.length;
+      const open = q ? hits > 0 : (g.name in topicUi.open ? topicUi.open[g.name] : picked > 0);
+      return '<details class="tgroup" data-group="' + esc(g.name) + '"' + (open ? ' open' : '') + (q && !hits ? ' hidden' : '') + '><summary><span class="tg-name">' + esc(g.name) + '</span>'
+        + '<span class="tg-count small muted" data-picked="' + picked + '">' + (picked ? picked + ' of ' : '') + g.topics.length + '</span></summary><div class="chips" role="group" aria-label="' + esc(g.name) + ' topics">'
+        + g.topics.map(t => '<button type="button" class="chip" data-act="toggleTopic" data-title="' + esc(t) + '" data-group="' + esc(g.name) + '" aria-pressed="' + chosen.has(t.toLowerCase()) + '"' + (q && !topicHit(q, t, g.name) ? ' hidden' : '') + '>' + esc(t) + '</button>').join('')
+        + '</div></details>';
+    }).join('');
+    return '<section class="card topic-picker" style="margin-top:16px"><div class="row"><div><h2>Topics</h2><p class="hint" style="margin:4px 0 0">' + NL.topicPresets.length + ' topics in ' + NL.topicGroups.length + ' categories. Tap a topic to add or remove it; each one arrives with 5 ready-made sections. Any subject works, so add your own too.</p></div><span class="spacer"></span>'
+      + '<span class="badge" id="topicCount" aria-live="polite">' + n + ' selected</span></div>'
+      + '<input type="search" id="topicFilter" value="' + esc(topicUi.q) + '" placeholder="Search ' + NL.topicPresets.length + ' topics, for example quantum, cricket or baking" aria-label="Search topics" aria-controls="topicGroups" autocomplete="off">'
+      + '<p class="small muted" id="topicNone"' + (q && !NL.categories.some(c => topicHit(q, c.name, c.group)) ? '' : ' hidden') + '>No topic matches. Add it as your own topic below.</p>'
+      + '<div class="tgroups" id="topicGroups">' + groups + '</div>'
+      + '<div class="row"><input type="text" id="customTopic" placeholder="Your own topic, for example Chennai food walks" aria-label="Custom topic" style="flex:1 1 220px"><button class="btn pri" data-act="addTopic">Add topic</button></div>'
+      + '<h3 class="chosen-h">Selected <span class="muted small">(' + n + ')</span></h3>'
+      + '<ol class="chosen">' + (n ? state.topics.map((t, i) => '<li><span>' + esc(t.title) + '<br><small class="muted" style="font-weight:400">' + esc(t.subs.map(x => x.title).join(', ') || 'No sections yet') + '</small></span><small class="muted">' + t.subs.length + ' sections</small><button class="btn sm ghost" data-act="removeTopic" data-i="' + i + '" aria-label="Remove ' + esc(t.title) + '">Remove</button></li>').join('') : '<li class="muted">No topics yet. Pick at least one above.</li>') + '</ol></section>';
+  }
+  function filterTopics(value) {
+    topicUi.q = value; const q = value.trim().toLowerCase(); let any = false;
+    $$('.tgroup').forEach(d => {
+      let hits = 0;
+      d.querySelectorAll('.chip').forEach(b => { const on = !q || topicHit(q, b.dataset.title, b.dataset.group); b.hidden = !on; if (on) hits++; });
+      d.hidden = !hits; if (hits) any = true;
+      const name = d.dataset.group, picked = +d.querySelector('.tg-count').dataset.picked;
+      d.open = q ? hits > 0 : (name in topicUi.open ? topicUi.open[name] : picked > 0);
+    });
+    const none = $('#topicNone'); if (none) none.hidden = any;
   }
   function field(label, bind, type, extra) {
     const v = getPath(bind);
@@ -631,8 +661,10 @@
     },
     toggleTopic: el => {
       const t = el.dataset.title, i = state.topics.findIndex(x => x.title.toLowerCase() === t.toLowerCase());
+      if (el.dataset.group) topicUi.open[el.dataset.group] = true;
       if (i >= 0) state.topics.splice(i, 1); else { state.topics.push({ id: uid(), title: t, include: true, intro: '', image: null, subs: NL.starterSubs(t) }); toast('"' + t + '" added with 5 ready-made sections'); }
       save(); renderStage();
+      const back = $$('#topicGroups .chip').find(b => b.dataset.title === t); if (back && el.isConnected === false) back.focus();
     },
     addTopic: () => {
       const v = $('#customTopic').value.trim(); if (!v) { $('#customTopic').focus(); return; }
@@ -860,13 +892,14 @@
     if (el.tagName === 'A') e.preventDefault();
     fn(el, e);
   });
+  /* Remember which topic categories the user opened or closed, so a re-render keeps them */
+  document.addEventListener('click', e => {
+    const sum = e.target.closest && e.target.closest('.tgroup > summary'); if (!sum) return;
+    const d = sum.parentElement; topicUi.open[d.dataset.group] = !d.open;
+  });
   function onBind(e) {
     const el = e.target;
-    if (el.id === 'topicFilter') {
-      const q = el.value.trim().toLowerCase();
-      $$('.chips .chip').forEach(b => { b.hidden = q ? !b.dataset.title.toLowerCase().includes(q) : false; });
-      return;
-    }
+    if (el.id === 'topicFilter') { filterTopics(el.value); return; }
     if (!el.dataset || !el.dataset.bind) return;
     if (e.type === 'input' && (el.type === 'checkbox' || el.tagName === 'SELECT')) return;
     let v = el.type === 'checkbox' ? el.checked : el.value;
@@ -891,6 +924,10 @@
   document.addEventListener('keydown', e => {
     if (document.body.hasAttribute('data-locked')) return;
     if (e.target.id === 'customTopic' && e.key === 'Enter') { A.addTopic(); return; }
+    if (e.target.id === 'topicFilter' && e.key === 'Enter') {
+      e.preventDefault(); const hits = $$('#topicGroups .chip').filter(b => !b.hidden);
+      if (hits.length === 1) { A.toggleTopic(hits[0]); const f = $('#topicFilter'); if (f) f.focus(); } return;
+    }
     if (document.querySelector('.scrim')) return;
     const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.target.isContentEditable;
     const mod = e.ctrlKey || e.metaKey;

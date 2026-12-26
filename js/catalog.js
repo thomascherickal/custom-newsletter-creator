@@ -1,9 +1,10 @@
-/* Custom Newsletter Creator - topic categories (each with 5 subcategories),
-   social platforms and starter text. Picking a category auto-populates its 5 sections. */
+/* Custom Newsletter Creator - 500 topics in 25 categories (each topic with 5 sections),
+   social platforms and starter text. Picking a topic auto-populates its 5 sections. */
 window.NL = window.NL || {};
 
-/* "Category|Sub 1;Sub 2;Sub 3;Sub 4;Sub 5". The first 30 match the original presets; the rest are new. */
-NL.categoryData = [
+/* Topics that keep their own 5 sections, exactly as they were before the 500-topic catalogue,
+   so saved drafts and "Add its 5 standard sections" still match. "Topic|Sub 1;Sub 2;Sub 3;Sub 4;Sub 5" */
+NL.topicOverrides = [
   'Artificial Intelligence|Model releases;Research highlights;AI tools to try;Prompting tips;Ethics and policy',
   'Technology|Big tech moves;Gadgets and hardware;Software updates;Security alerts;Tech explained',
   'Startups|Funding rounds;Founder stories;Product launches;Growth tactics;Lessons learned',
@@ -34,7 +35,7 @@ NL.categoryData = [
   'Photography|Photo of the week;Technique;Gear;Editing tips;Photographer spotlight',
   'Gardening|Seasonal tasks;Plant spotlight;Pest and disease help;Garden design;Harvest tips',
   'Pets|Pet care;Training tips;Pet health;Adoption spotlight;Products for pets',
-  /* ---- new categories ---- */
+  /* ---- more topics ---- */
   'Real Estate|Market trends;Buying tips;Renting and leasing;Property investment;Home financing',
   'Automotive|New models;Electric vehicles;Car care;Road safety;Motorsport',
   'Fashion & Beauty|Trends;Style tips;Skincare;Sustainable fashion;Brand spotlight',
@@ -172,12 +173,48 @@ NL.categoryData = [
   'Good News & Uplifting Stories|Medical & eco wins;Community kindness;Youth innovators;Animal rescues;Progress metrics'
 ];
 
-NL.categories = NL.categoryData.map(line => {
-  const [name, subs] = line.split('|');
-  return { name, subs: subs.split(';') };
-});
-NL.topicPresets = NL.categories.map(c => c.name);
-NL.categoryOf = name => NL.categories.find(c => c.name.toLowerCase() === String(name || '').toLowerCase());
+/* 25 categories x 20 topics = 500. "Category|5 section titles for its topics|20 topics".
+   Every topic gets its category's 5 sections unless it has its own in NL.topicOverrides. */
+NL.topicGroupData = [
+  'AI & Machine Learning|Model and tool releases;Research highlights;Hands-on guide;Use case spotlight;Risks and responsible use|Artificial Intelligence;Local AI;Generative AI;AI Agents & Agentic Workflows;LLM Engineering & Fine-Tuning;RAG & Vector Databases;AI Coding Assistants;Multimodal AI & Vision;Voice & Audio AI;AI Video & 3D Generation;AI Safety & Alignment;MLOps & Model Serving;Edge AI & TinyML;Data Science;Machine Learning;Deep Learning;Large Language Models;Open-Source AI Models;AI for Business;Prompt Engineering',
+  'Programming Languages|Language updates;Libraries and frameworks;Code tip of the week;Open source spotlight;Learning resources|Programming;Python;Julia & Scientific Computing;Golang (Go);C Programming;C++ & Modern Systems;Java & JVM Ecosystem;Kotlin & Multiplatform;Swift & Apple Platforms;Dart;.NET & ASP.NET Core;C#;Rust & Memory Safety;TypeScript & Modern JS;WebAssembly (Wasm);Compilers & Language Design;Haskell & Functional Programming;Elixir & Erlang;Ruby & Rails;Zig',
+  'Software Engineering|Release notes;Architecture and patterns;Tooling and workflow;Incident and lesson;Tutorial of the week|Web Development;Mobile App Development;Software Architecture;Flutter;React & Next.js;Svelte & SolidJS;APIs, GraphQL & gRPC;Microservices & Event-Driven;SQL & Relational Databases;NoSQL & Distributed Databases;Testing, QA & Chaos Engineering;Low-Code & Developer Tools;Open Source & Maintainers;Game Dev (Unity & Unreal);Graphics, Shaders & WebGPU;Cloud & DevOps;Kubernetes & Containers;Linux & Kernel Hacking;DevSecOps & AppSec;Cybersecurity',
+  'Emerging Tech & Gadgets|Big launches;Hands-on review;How it works;Industry moves;What comes next|Technology;Quantum Computing;Crypto & Web3;Blockchain & Smart Contracts;Zero-Knowledge Proofs;DeFi & Tokenomics;VR & Spatial Computing;Augmented Reality (AR);Robotics & ROS 2;Embedded Systems & IoT;RISC-V & Silicon Design;Automotive;Consumer Gadgets;Smartphones & Tablets;Wearables & Health Tech;Semiconductors;Drones;Self-Driving Cars;Electric Vehicles;Brain-Computer Interfaces',
+  'Internet, Media & Creators|Trending now;Creator spotlight;Platform changes;Best of the week;Tools and tips|Hacker News Frontpage;HackerNoon Tech Stories;YouTube Feeds & Channels;Reddit Communities & Threads;X (Twitter) Threads & Voices;Quora Top Answers & Q&A;Flipboard Curated Magazines;Viral Internet Culture & Memes;Creator Economy & Influencers;Streaming & YouTube Trends;Podcasts & Audio Storytelling;Social Media News;Journalism & Media;Newsletter Industry;Digital Privacy;Online Safety;Fediverse & Mastodon;Live Streaming & Twitch;Media Literacy;Short-Form Video',
+  'Science & Research|New discoveries;Paper of the week;Science explained;Researcher spotlight;What to watch|Science;Space;Mathematics;Computer Science;Scientific Breakthroughs;Google Research;Microsoft Research;IBM Research;Industry Research & Whitepapers;Bioinformatics & CompBio;Astronomy & Stargazing;Archaeology & Ancient Civilizations;Physics;Chemistry;Biology;Neuroscience;Genetics & Genomics;Medical Research;Earth Science & Geology;Oceans & Marine Science',
+  'Business & Startups|Deals and funding;Founder story;Strategy insight;Tools and tactics;Lesson learned|Startups;Leadership & Management;Side Hustles & Solopreneurship;Freelancing & Consulting;E-Commerce & Dropshipping;Venture Capital;Small Business;Entrepreneurship;SaaS Business;Product Management;Business Strategy;Mergers & Acquisitions;Supply Chain & Logistics;Retail Industry;Family Business;Franchising;Bootstrapping;Business News;Corporate Governance;Indie Hackers',
+  'Money & Investing|Market snapshot;Money move of the week;Explainer;Common mistakes;Money tip|Personal Finance;Markets;Investing & ETFs;FIRE & Early Retirement;Real Estate;Dividend Investing;Retirement Planning;Taxes & Tax Planning;Budgeting & Saving;Credit & Debt;Insurance;Economics;Banking;Fintech;Commodities & Gold;Forex & Currencies;Mutual Funds;Wealth Management;Financial Literacy;Options & Trading',
+  'Careers & Work|Job market pulse;Skill to build;Career advice;Workplace trends;Career story|Careers;Productivity;Public Speaking & Communication;Remote Work;Job Hunting;Resumes & Interviews;Hiring & Recruiting;HR & People Ops;Future of Work;Workplace Culture;Personal Branding;Networking;Salary & Negotiation;Career Change;Internships & Graduates;Upskilling & Certifications;Time Management;Diversity & Inclusion;Gig Economy;Executive Coaching',
+  'Marketing & Growth|Campaign spotlight;Tactic of the week;Channel updates;Metrics that matter;Swipe file|Marketing;SEO;Content Marketing;Email Marketing;Social Media Marketing;Growth Hacking;Branding;Copywriting;Paid Ads;Affiliate Marketing;Influencer Marketing;Marketing Analytics;Product Marketing;B2B Marketing;Community Building;Public Relations;Conversion Optimization;Video Marketing;Marketing Automation;Sales & Prospecting',
+  'Health, Fitness & Wellbeing|Research roundup;Routine of the week;Nutrition note;Mind and recovery;Healthy habit|Health & Fitness;Longevity & Biohacking;Nutrition & Superfoods;Running, Cycling & Endurance;Yoga, Pilates & Mobility;Mental Wellbeing;Psychology & Human Behavior;Strength Training;Sleep Science;Women\'s Health;Men\'s Health;Senior Health;Weight Management;Meditation & Mindfulness;Diabetes Care;Heart Health;Public Health;Home Workouts;Physiotherapy & Recovery;Stress & Burnout',
+  'Education & Learning|Learning research;Teaching tips;Tools and resources;Spotlight;Try this week|Education;Language Learning;Trivia, Fun Facts & Curiosities;EdTech;Online Courses;Homeschooling;Higher Education;Exam Preparation;Early Childhood Education;STEM Education;Teaching & Teachers;Lifelong Learning;Learning Science;Coding for Kids;Scholarships & Grants;Special Education;Student Life;School Leadership;Literacy & Reading;Education Policy',
+  'Food & Drink|Recipe of the week;Ingredient spotlight;Technique;Where to eat and drink;Food story|Food & Recipes;Coffee, Tea & Craft Drinks;Baking & Pastry;Street Food & World Cuisine;Vegan & Plant-Based;Vegetarian Cooking;Indian Cuisine;Asian Cuisine;Mediterranean Cuisine;Restaurant Reviews;Wine;Craft Beer;Cocktails & Mixology;Meal Prep & Planning;Grilling & BBQ;Fermentation;Food Science;Food Industry News;Kitchen Gear;Quick Weeknight Dinners',
+  'Travel & Outdoors|Destination spotlight;Deals and timing;Gear and packing;Local culture;Travel tip|Travel;Outdoors & Adventure;Solo Travel & Digital Nomads;Budget Travel & Points Hacking;National Parks & Wildlife;Tiny Homes & Van Life;Luxury Travel;Family Travel;Hiking & Trekking;Camping & Glamping;Road Trips;Cruises;Rail Travel;Travel Photography;Beaches & Islands;Climbing & Mountaineering;Food Travel;India Travel;Europe Travel;Business Travel',
+  'Home, Garden & Pets|Seasonal to-do list;Project of the week;Product picks;Expert advice;Reader question|Home & Interior;Gardening;Pets;Minimalism & Decluttering;Interior Design;Home Renovation;Home Improvement & DIY;Home Automation;Cleaning & Organising;Houseplants;Vegetable Gardening;Urban & Balcony Gardening;Lawn & Landscaping;Dogs & Dog Training;Cat Care;Aquariums & Fishkeeping;Backyard Chickens;Horses & Equestrian;Pet Adoption & Rescue;Bird Keeping',
+  'Family & Relationships|This week\'s focus;Expert advice;Activities to try;Real stories;Small habit|Parenting;Dating, Marriage & Relationships;Weddings & Event Planning;Pregnancy & Newborns;Toddler Years;Raising Teenagers;Single Parenting;Grandparenting;Adoption & Fostering;Family Activities;Friendship;Elder Care;Blended Families;Fatherhood;Motherhood;Screen Time & Kids;Neurodiversity & Families;Family Traditions;Work-Family Balance;Divorce & Co-Parenting',
+  'Arts, Design & Photography|Inspiration;Technique;Tools and materials;Artist spotlight;Exhibitions and events|Design;Photography;Architecture & Urban Design;Street Art & Illustration;Graphic Design;UX & Product Design;Typography;Fine Art;Museums & Galleries;Art History;Digital Art;Animation;Sculpture;Painting & Drawing;Dance;Theatre & Performing Arts;Calligraphy & Lettering;Industrial Design;Motion Design;Film Photography',
+  'Books, Writing & Ideas|New releases;Review;Author spotlight;Reading list;Quote of the week|Books;Creative Writing & Storytelling;Poetry & Literature;Philosophy & Stoicism;Literary Fiction;Non-Fiction Books;Science Fiction & Fantasy;Mystery & Thrillers;Romance Novels;Children\'s Books;Young Adult Books;Self-Publishing;Book Clubs;Audiobooks;Essays & Longreads;Biography & Memoir;Classic Literature;Screenwriting;Big Ideas;Writing Tools & Workflows',
+  'Entertainment & Pop Culture|New releases;Reviews;What everyone is talking about;Hidden gems;Coming soon|Music;Film & TV;Gaming;Anime & Manga;Comics & Graphic Novels;Comedy & Satire;Celebrity & Pop Culture;K-Pop & Global Music;True Crime & Mysteries;Esports & Competitive Gaming;Indian Cinema;Hollywood Box Office;Streaming Services;Classical Music;Jazz & Blues;Hip-Hop & R&B;Rock & Metal;Indie Games;Retro Gaming;Music Production',
+  'Sports|Results and recap;Player spotlight;Transfers and news;Upcoming fixtures;Stat of the week|Sports;Football (Soccer);Cricket;Basketball;American Football;Baseball;Tennis;Formula 1;Golf;Rugby;Ice Hockey;Athletics & Olympics;Badminton;Table Tennis;Swimming;Boxing & MMA;Women\'s Sports;Fantasy Sports;Sports Business;Volleyball',
+  'Environment, Energy & Climate|Top story;Policy watch;Solutions and technology;Local action;What you can do|Climate;Energy;Agriculture;Zero-Waste & Eco Living;Renewable Energy;Solar Power;Sustainability;Wildlife Conservation;Biodiversity;Water & Rivers;Air Quality;Recycling;Circular Economy;ESG & Green Finance;Climate Tech;Carbon Markets;Forests & Reforestation;Extreme Weather;Nuclear Energy;Green Building',
+  'Society, Law & Local News|Top stories;Policy and law;Community voices;Events and dates;Explainer|Law & Policy;Local News;History & Culture;Good News & Uplifting Stories;Events;World News;Geopolitics;Elections & Democracy;Human Rights;Civic Tech;Public Safety;Transport & Commuting;Housing & Homelessness;Disability & Accessibility;Gender Equality;Rural Life;Festivals & Celebrations;City Guides;Courts & Justice;Social Enterprise',
+  'Faith & Community|Reflection of the week;Community news;Upcoming gatherings;Service opportunities;Prayer and gratitude|Faith & Community;Nonprofits & Volunteering;Christianity;Catholic Faith;Bible Study;Prayer & Devotion;Youth Ministry;Church News;Worship Music;Theology;Islam;Hinduism;Buddhism;Judaism;Sikhism;Interfaith Dialogue;Missions & Outreach;Spirituality;Charity & Giving;Community Groups',
+  'Hobbies & Collecting|Project of the week;Technique;Gear and supplies;Maker spotlight;Community picks|Woodworking & Maker Culture;3D Printing & Cosplay;Board Games & Tabletop RPGs;Chess & Strategy Puzzles;Arts & Crafts;Watches, EDC & Collectibles;Thrifting & Vintage Finds;Knitting & Crochet;Sewing & Quilting;Scale Models;LEGO & Brick Building;Coin Collecting;Stamp Collecting;Crosswords & Word Puzzles;Trading Card Games;Amateur Radio;Fishing;Origami & Paper Crafts;Pottery & Ceramics;Magic & Illusion',
+  'Fashion, Beauty & Style|Trends;Style tips;Product picks;Brand spotlight;Care and sustainability|Fashion & Beauty;Sneakers & Streetwear;Skincare;Makeup;Haircare;Men\'s Style;Women\'s Fashion;Sustainable Style;Luxury Brands;Jewellery;Fragrance & Perfume;Fashion Week;Indian Ethnic Wear;Modest Fashion;Plus-Size Fashion;Personal Style & Wardrobe;Nail Art;Fashion Business;Grooming;Accessories & Handbags'
+];
+
+(function () {
+  const own = new Map(NL.topicOverrides.map(line => { const [n, s] = line.split('|'); return [n.toLowerCase(), s.split(';')]; }));
+  /* NL.topicGroups: [{ name, subs, topics }] for the grouped picker */
+  NL.topicGroups = NL.topicGroupData.map(line => { const [name, subs, topics] = line.split('|'); return { name, subs: subs.split(';'), topics: topics.split(';') }; });
+  /* NL.categories: one entry per topic, { name, group, subs }, as callers have always used it */
+  NL.categories = [];
+  NL.topicGroups.forEach(g => g.topics.forEach(t => NL.categories.push({ name: t, group: g.name, subs: own.get(t.toLowerCase()) || g.subs })));
+  const byName = new Map(NL.categories.map(c => [c.name.toLowerCase(), c]));
+  NL.topicPresets = NL.categories.map(c => c.name);
+  NL.categoryOf = name => byName.get(String(name || '').trim().toLowerCase());
+  NL.groupOf = name => { const c = NL.categoryOf(name); return c ? c.group : ''; };
+})();
 
 /* Guard against NSFW / adult content in user-created or renamed topics */
 NL.isNsfwTopic = function (text) {

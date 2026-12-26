@@ -11,8 +11,8 @@ NL.appThemes = [
   { id: 'artistic', name: 'Artistic', scheme: 'dark', desc: 'Wet paint in a dim studio' },
   { id: 'techno', name: 'Techno', scheme: 'dark', desc: 'A terminal with the grid still on' }
 ];
-/* A first visit, with nothing saved yet, opens in Professional. A saved choice always wins. */
-NL.defaultAppTheme = 'professional';
+/* A first visit, with nothing saved yet, opens in Dark. A saved choice always wins. */
+NL.defaultAppTheme = 'dark';
 NL.appTheme = id => NL.appThemes.find(t => t.id === id) || NL.appThemes.find(t => t.id === NL.defaultAppTheme);
 
 NL.appPresets = [

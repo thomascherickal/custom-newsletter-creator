@@ -11,7 +11,9 @@ NL.appThemes = [
   { id: 'artistic', name: 'Artistic', scheme: 'dark', desc: 'Wet paint in a dim studio' },
   { id: 'techno', name: 'Techno', scheme: 'dark', desc: 'A terminal with the grid still on' }
 ];
-NL.appTheme = id => NL.appThemes.find(t => t.id === id) || NL.appThemes[1];
+/* A first visit, with nothing saved yet, opens in Professional. A saved choice always wins. */
+NL.defaultAppTheme = 'professional';
+NL.appTheme = id => NL.appThemes.find(t => t.id === id) || NL.appThemes.find(t => t.id === NL.defaultAppTheme);
 
 NL.appPresets = [
   { id: 'neon', name: 'Neon', primary: '#4fd1c5', secondary: '#d16ba5', success: '#9bd46a', link: '#d4af37', darkBg: '#000000', lightBg: '#e4e5e9' },
@@ -40,12 +42,52 @@ NL.fitColor = function (c, surfaces, pole, min) {
   return pole;
 };
 
+/* Glass maths: `top` laid at opacity `a` over `under`, and the CSS saturate() filter the frost applies to what shows through. */
+NL.over = function (top, a, under) { return NL.colorMix(under, top, a); };
+NL.saturate = function (hex, s) {
+  const x = String(hex).replace('#', ''), [r, g, b] = [0, 2, 4].map(i => (parseInt(x.substr(i, 2), 16) || 0) / 255);
+  const m = [[0.213 + 0.787 * s, 0.715 - 0.715 * s, 0.072 - 0.072 * s], [0.213 - 0.213 * s, 0.715 + 0.285 * s, 0.072 - 0.072 * s], [0.213 - 0.213 * s, 0.715 - 0.715 * s, 0.072 + 0.928 * s]];
+  return '#' + m.map(k => Math.round(Math.max(0, Math.min(1, k[0] * r + k[1] * g + k[2] * b)) * 255).toString(16).padStart(2, '0')).join('');
+};
+/* True when text reads on the gradient colour `u` itself and on frosted panels over it (a panel, and a panel2 tint inside it). */
+NL.glassReads = function (u, v, glass, sat) {
+  const C = NL.contrast, TEXT = ['--ink', '--mute', '--cyan', '--mag', '--lime', '--gold', '--warn', '--bad'];
+  return [u, NL.saturate(u, sat)].every(x => {
+    if (C(v['--ink'], x) < 4.5 || C(v['--mute'], x) < 4.5) return false;
+    const c = NL.over(v['--panel'], glass, x), c2 = NL.over(v['--panel2'], glass, c);
+    return [c, c2].every(y => C(v['--edge'], y) >= 3 && TEXT.every(f => C(v[f], y) >= 4.5));
+  });
+};
+/* Four gradient stops drawn from the chosen colours: each starts as a strong tint of the background and gives ground
+   only as far as every text colour needs, on the stop and on glass over it, and where neighbouring stops blend. */
+NL.glassStops = function (v, picks, glass, sat) {
+  const light = NL.luma(v['--bg']) > 0.18, start = light ? 0.55 : 0.42;
+  /* a tint of the background, pushed a little more vivid */
+  const mix = (b, p, t) => (t ? NL.saturate(NL.colorMix(b, p, t), 1.4) : b);
+  const fit = (s, p) => { for (let t = start; t > 0.004; t *= 0.85) if (NL.glassReads(mix(v['--bg'], p, t), v, glass, s)) return t; return 0; };
+  const solve = s => {
+    let ts = picks.map(p => fit(s, p));
+    for (let k = 0; k < 40; k++) {
+      const stops = picks.map((p, i) => mix(v['--bg'], p, ts[i])), blends = [];
+      for (let i = 0; i < stops.length; i++) for (let j = i + 1; j < stops.length; j++) [0.25, 0.5, 0.75].forEach(t => blends.push(NL.colorMix(stops[i], stops[j], t)));
+      blends.push(stops.reduce((m, x, i) => NL.colorMix(m, x, 1 / (i + 1))));
+      if ([v['--bg']].concat(stops, blends).every(x => NL.glassReads(x, v, glass, s))) return stops;
+      ts = ts.map(t => (t * 0.8 > 0.004 ? t * 0.8 : 0));
+    }
+    return null;
+  };
+  /* A loud background can fail the frost's saturation boost on its own; then the frost does not boost it. */
+  const stops = solve(sat);
+  return stops ? { stops, sat } : { stops: solve(1) || picks.map(() => v['--bg']), sat: 1 };
+};
+
 /* Apply colour changes for the current scheme. Surfaces follow the background actually chosen, and every colour is fitted to them. */
 NL.applyAppColors = function (colors, theme) {
   const html = document.documentElement, root = html.style, mix = NL.colorMix, white = '#ffffff', black = '#000000';
-  ['--bg', '--panel', '--panel2', '--line', '--edge', '--ink', '--mute', '--cyan', '--mag', '--lime', '--gold', '--warn', '--bad', '--on-pri', '--backdrop', 'color-scheme'].forEach(k => root.removeProperty(k));
+  ['--bg', '--panel', '--panel2', '--line', '--edge', '--ink', '--mute', '--cyan', '--mag', '--lime', '--gold', '--warn', '--bad', '--on-pri', '--g1', '--g2', '--g3', '--g4', '--sat', '--backdrop', 'color-scheme'].forEach(k => root.removeProperty(k));
   if (!colors) return;
-  const css = getComputedStyle(html), themeBg = css.getPropertyValue('--bg').trim(), own = k => css.getPropertyValue(k).trim() || '#808080';
+  const css = getComputedStyle(html), own = k => css.getPropertyValue(k).trim() || '#808080';
+  const num = (k, d) => { const n = parseFloat(css.getPropertyValue(k)); return isFinite(n) ? n : d; }, glass = num('--glass', 0.62), sat = num('--sat', 1.5);
   const bg = mix(theme === 'light' ? colors.lightBg || '#e4e5e9' : colors.darkBg || black, black, 0);
   const light = NL.contrast(bg, black) > NL.contrast(bg, white), pole = light ? black : white;
   /* On a mid-grey even white text only just reads, so pull the panels back toward the background until it does. */
@@ -60,9 +102,11 @@ NL.applyAppColors = function (colors, theme) {
     '--cyan': pri, '--mag': accent(colors.secondary), '--lime': accent(colors.success), '--gold': accent(colors.link),
     '--on-pri': NL.contrast(pri, white) >= 4.5 ? white : black
   };
+  /* The gradient follows the chosen colours too, tuned so that text still reads on it and on the glass over it. */
+  const g = NL.glassStops(set, [colors.primary, colors.secondary, colors.success, colors.link].map(c => mix(c, black, 0)), glass, sat);
+  g.stops.forEach((c, i) => { set['--g' + (i + 1)] = c; });
   Object.keys(set).forEach(k => root.setProperty(k, set[k]));
-  /* The theme's painted backdrop only suits its own background; native controls follow the real one. */
-  if (bg !== themeBg) root.setProperty('--backdrop', 'none');
+  if (g.sat !== sat) root.setProperty('--sat', String(g.sat));
   root.setProperty('color-scheme', light ? 'light' : 'dark');
 };
 
@@ -78,7 +122,7 @@ NL.ext.push(function (ctx) {
   ctx.A.setAppTheme = id => { ctx.prefs.appTheme = NL.appTheme(id).id; ctx.savePrefs(); ctx.applyAppTheme(); };
 
   ctx.A.openAppearance = async function () {
-    const cur = ctx.prefs.appTheme || 'dark';
+    const cur = NL.appTheme(ctx.prefs.appTheme).id;
     const html = '<div class="themes" role="group" aria-label="App theme">' + NL.appThemes.map(t => '<button class="theme-card" data-look="' + t.id + '" aria-pressed="' + (t.id === cur) + '"><b>' + t.name + '</b><small>' + t.desc + '</small><span class="bars">' + dots + '</span></button>').join('') + '</div>'
       + '<details style="margin-top:16px"><summary>Change this theme\'s colours</summary><div class="swatches" style="margin-top:12px">' + NL.appPresets.map(p => '<button class="swatch-btn" data-preset="' + p.id + '">' + ['primary', 'secondary', 'success', 'link'].map(k => '<i style="background:' + p[k] + '"></i>').join('') + '<br>' + esc(p.name) + '</button>').join('') + '</div>'
       + '<div class="colors">' + [['primary', 'Buttons'], ['secondary', 'AI and chips'], ['success', 'Done'], ['link', 'Links'], ['darkBg', 'Dark background'], ['lightBg', 'Light background']].map(([k, l]) => '<label><input type="color" data-col="' + k + '">' + l + '</label>').join('') + '</div>'
@@ -86,7 +130,7 @@ NL.ext.push(function (ctx) {
       + '<p class="small muted" style="margin-top:12px">This changes the app only. Your newsletter has its own looks in stage 1.</p>';
     const p = ctx.modal('Theme', html, [{ id: 'close', label: 'Done', primary: true }]);
     const box = document.querySelector('.scrim .modal');
-    const by = () => (ctx.prefs.appColorsBy = ctx.prefs.appColorsBy || {}), now = () => ctx.prefs.appTheme || 'dark';
+    const by = () => (ctx.prefs.appColorsBy = ctx.prefs.appColorsBy || {}), now = () => NL.appTheme(ctx.prefs.appTheme).id;
     const sync = () => {
       const c = by()[now()] || shown();
       box.querySelectorAll('.theme-card').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.look === now())));
@@ -104,4 +148,24 @@ NL.ext.push(function (ctx) {
     });
     await p;
   };
+});
+
+/* On tablets and phones the stage 5 design controls fold into one bar above the preview. CSS shows the bar only there. */
+NL.ext.push(function () {
+  let open = false;
+  const fold = () => {
+    const box = document.querySelector('#stage .controls');
+    if (!box || box.querySelector('.ctl-toggle')) return;
+    box.dataset.open = String(open);
+    box.insertAdjacentHTML('afterbegin', '<button type="button" class="btn ctl-toggle" aria-expanded="' + open + '">Design controls</button>');
+  };
+  document.addEventListener('click', e => {
+    const b = e.target.closest && e.target.closest('.ctl-toggle');
+    if (!b) return;
+    open = b.getAttribute('aria-expanded') !== 'true';
+    b.setAttribute('aria-expanded', String(open)); b.closest('.controls').dataset.open = String(open);
+  });
+  const stage = document.getElementById('stage');
+  if (stage && window.MutationObserver) new MutationObserver(fold).observe(stage, { childList: true });
+  fold();
 });

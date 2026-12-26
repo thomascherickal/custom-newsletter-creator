@@ -1,6 +1,8 @@
 /* Loads the real index.html and scripts into jsdom, with real Web Crypto and an in-memory IndexedDB. */
 import { readFileSync } from 'node:fs';
 import { webcrypto } from 'node:crypto';
+import vm from 'node:vm';
+import { fileURLToPath } from 'node:url';
 import { JSDOM } from 'jsdom';
 import { IDBFactory } from 'fake-indexeddb';
 
@@ -14,9 +16,10 @@ export async function until(fn, what = 'condition', ms = 8000) {
 }
 
 export async function openApp({ idb = new IDBFactory(), local = {}, search = '', errors = [] } = {}) {
-  const html = read('index.html').replace(/<script src="([^"]+)"><\/script>/g, (m, f) => '<script>' + read(f).replace(/<\/script/g, '<\\/script') + '</script>').replace(/<link rel="stylesheet"[^>]+>/g, '');
+  const scripts = [];
+  const html = read('index.html').replace(/<script src="([^"]+)"><\/script>/g, (m, f) => { scripts.push(f); return ''; }).replace(/<link rel="stylesheet"[^>]+>/g, '');
   const dom = new JSDOM(html, {
-    url: 'http://localhost/' + search, runScripts: 'dangerously', pretendToBeVisual: true,
+    url: 'http://localhost/' + search, runScripts: 'outside-only', pretendToBeVisual: true,
     beforeParse(w) {
       Object.defineProperty(w, 'crypto', { value: webcrypto });
       Object.assign(w, { indexedDB: idb, TextEncoder, TextDecoder, scrollTo() {} });
@@ -28,6 +31,11 @@ export async function openApp({ idb = new IDBFactory(), local = {}, search = '',
     }
   });
   const w = dom.window, $ = s => w.document.querySelector(s);
+  /* each file runs under its own path, so coverage can see it */
+  for (const f of scripts) {
+    try { new vm.Script(read(f), { filename: fileURLToPath(new URL(f, root)) }).runInContext(dom.getInternalVMContext()); }
+    catch (e) { errors.push(e); }
+  }
   await until(() => $('#authForm'), 'sign-in form');
   let reloads = 0; w.NL.auth.reload = () => { reloads++; };
   const app = {

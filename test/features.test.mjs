@@ -59,15 +59,16 @@ test('a page shared from a phone lands in Ideas and leaves the address bar', asy
 test('encrypted backup opens on another device with the old PIN, and replaces nothing', async () => {
   const a = await start(); a.fill('[data-bind="meta.name"]', 'Travelling Paper'); await wait(600);
   await a.NL.library.save(a.NL.sampleState(), 'x'); await a.NL.ideas.add('carry me');
-  const draft = a.NL.persist.applyStages(a.NL.sampleState(), (await a.NL.persist.loadStages()).stages); draft.kit.apiKey = 'kit_secret';
+  const draft = a.NL.persist.applyStages(a.NL.sampleState(), (await a.NL.persist.loadStages()).stages); draft.kit.apiKey = 'kit_secret'; draft.ai.apiKey = 'sk-secret';
   const file = await a.NL.backup.make(draft); assert.ok(!file.includes('Travelling'));
+  const inside = JSON.stringify(await a.NL.vault.unseal(JSON.parse(file), async () => null)); assert.ok(!/kit_secret|sk-secret|apiKey/.test(inside), 'no key in the backup');
   const b = await openApp(); await b.signUp('other@example.com', '27182818'); await b.ready();
   await openFile(b, file);
   const box = await until(() => b.$('.scrim input[name=v]'), 'PIN question'); box.value = '48151623'; b.click('[data-mbtn=ok]');
   await until(() => b.$('[data-bind="meta.name"]').value === 'Travelling Paper', 'draft');
   await until(async () => (await b.NL.library.list()).length === 2, 'library: own draft and restored issue');
   assert.equal((await b.NL.ideas.list()).length, 1);
-  await wait(500); assert.equal((await b.NL.vault.readJSON('store/stage-6.json')).kit.apiKey, '');
+  await wait(500); assert.doesNotMatch(JSON.stringify(await b.NL.vault.readJSON('store/stage-6.json')), /kit_secret|sk-secret/);
   a.close(); b.close();
 });
 
@@ -108,9 +109,9 @@ test('planner handles month ends and writes a valid calendar', async () => {
   assert.match(ics, /DTSTART;VALUE=DATE:20270131\r\nDTEND;VALUE=DATE:20270201/); a.close();
 });
 
-test('Chrome built-in AI is used when present and explained when absent', async () => {
-  const a = await openApp(), ask = () => a.NL.ai.complete('hi', { provider: 'chrome' });
-  await assert.rejects(ask(), /no built-in AI/);
-  let gone = false; a.w.LanguageModel = { availability: async () => 'available', create: async () => ({ prompt: async p => 'got ' + p, destroy() { gone = true; } }) };
-  assert.equal(await ask(), 'got hi'); assert.ok(gone); a.close();
+test('only API-key routes exist: copy-and-paste and Chrome built-in AI are refused', async () => {
+  const a = await openApp();
+  a.w.LanguageModel = { availability: async () => 'available', create: async () => { throw new Error('must not be used'); } };
+  for (const provider of ['chrome', 'manual']) await assert.rejects(a.NL.ai.complete('hi', { provider, model: 'x' }), /Choose a model/);
+  assert.equal(a.NL.ai.manualHandler, undefined); assert.equal(a.NL.ai.chrome, undefined); a.close();
 });

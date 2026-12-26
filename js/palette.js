@@ -19,7 +19,8 @@ NL.ext.push(function (ctx) {
     act('Save current draft to library', async () => { try { await NL.library.save(ctx.state, 'Saved by hand'); ctx.toast('Saved to the library'); } catch (e) { ctx.toast(e.message, true); } });
     act('Copy newsletter HTML', A.copyHtml); act('Download newsletter HTML', A.dlHtml); act('Copy Markdown', A.copyMd);
     act('Save project file', A.dlJson); act('Save encrypted backup', A.dlBackup); act('Add issue dates to my calendar', A.planIcs);
-    act('Undo', A.undo); act('Redo', A.redo); act('AI settings', () => A.openAi(null, { preventDefault() {} })); act('Account and PIN', A.openAccount);
+    act('Undo', A.undo); act('Redo', A.redo); act('AI settings', () => A.openAi(null, { preventDefault() {} })); act('API keys', () => A.openKeys());
+    act('Kit API key (formerly ConvertKit)', () => { ctx.go(6); const c = document.getElementById('kitKeyCard'); if (c) { if (c.scrollIntoView) c.scrollIntoView({ block: 'center' }); const i = c.querySelector('[data-keyin]'); if (i) i.focus(); } }); act('Account and PIN', A.openAccount);
     act('Keyboard shortcuts', () => A.shortcuts()); act('Lock the app', A.lockApp);
     NL.appThemes.forEach(t => out.push({ label: t.name, group: 'App theme', run: () => A.setAppTheme(t.id) }));
     NL.looks.forEach(l => out.push({ label: l.name, group: 'Newsletter look', run: () => A.applyLook({ dataset: { v: l.id } }) }));

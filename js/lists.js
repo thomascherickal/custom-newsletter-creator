@@ -16,28 +16,62 @@ NL.lists = {
   yes: v => /^(y|yes|true|1|opted[ -]?in|subscribed|confirmed|granted|consent(ed)?)$/i.test(String(v || '').trim()),
   no: v => /^(n|no|false|0|opted[ -]?out|unsubscribed|declined|denied|revoked)$/i.test(String(v || '').trim()),
 
+  /* Cleans one address: trims, drops mailto: and angle brackets, lower-cases. */
+  clean: v => { const s = String(v || ''), m = s.match(/<([^<>\s]+@[^<>\s]+)>/); return (m ? m[1] : s).trim().replace(/^mailto:/i, '').replace(/^<|>$/g, '').replace(/[.)]+$/, '').toLowerCase(); },
+
+  /* Splits CSV text into rows of cells. Handles quoted cells with commas, "" for a quote, and line breaks inside quotes. */
+  csv(text, delim) {
+    const rows = []; let row = [], cur = '', q = false;
+    for (let i = 0; i < text.length; i++) {
+      const ch = text[i];
+      if (q) { if (ch === '"') { if (text[i + 1] === '"') { cur += '"'; i++; } else q = false; } else cur += ch; }
+      else if (ch === '"' && !cur.trim()) { q = true; cur = ''; }
+      else if (ch === delim) { row.push(cur); cur = ''; }
+      else if (ch === '\n' || ch === '\r') { if (ch === '\r' && text[i + 1] === '\n') i++; row.push(cur); rows.push(row); row = []; cur = ''; }
+      else cur += ch;
+    }
+    row.push(cur); rows.push(row);
+    return rows.map(r => r.map(c => c.trim())).filter(r => r.some(Boolean));
+  },
+  /* The delimiter used most in the header line, outside quotes: comma, semicolon (European Excel) or tab. */
+  delimiter(line) {
+    const n = { ',': 0, ';': 0, '\t': 0 }; let q = false;
+    for (const ch of line) { if (ch === '"') q = !q; else if (!q && ch in n) n[ch]++; }
+    const best = Object.keys(n).sort((a, b) => n[b] - n[a])[0];
+    return n[best] ? best : ',';
+  },
+  /* Finds the columns by their headers, in order of preference. */
+  columns(head, rows) {
+    const h = head.map(x => x.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim());
+    const find = (...tests) => { for (const t of tests) { const i = h.findIndex(x => t.test(x)); if (i >= 0) return i; } return -1; };
+    let ei = find(/^(e ?mail|e ?mail address|email address 1|mail|primary email|work email|personal email)$/, /\be ?mail\b(?!.*(date|consent|opt|status|verified|valid|type|subscribed))/);
+    if (ei < 0) { const hits = h.map((x, i) => rows.filter(r => /@/.test(r[i] || '')).length); const best = Math.max(...hits, 0); ei = best ? hits.indexOf(best) : -1; }
+    return {
+      ei, fi: find(/^(first name|firstname|first|given name|forename)$/), ni: find(/^(name|full name|fullname|display name|contact name)$/),
+      ci: find(/^(consent|opt ?in|optin|opted in|subscribed|permission|gdpr|marketing|accepts marketing|email consent|marketing consent|gdpr consent)$/, /(consent|opt ?in|permission|gdpr|accepts marketing)(?!.*(date|time|source))/),
+      si: find(/^(source|signup source|sign up source|origin|lead source|consent source)$/),
+      di: find(/(consent date|consent given|opt ?in date|optin date|consented at|consent timestamp)/, /(signup date|sign up date|subscribed at|subscribed on|date subscribed|created at)/, /\bdate\b/)
+    };
+  },
+
   /* Parse pasted text or CSV into rows: {email, first_name, consent, source, date, raw} */
   parse(text) {
-    const lines = String(text || '').split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+    const src = String(text || '').replace(/^\uFEFF/, '');
+    const first = src.split(/\r?\n/).map(l => l.trim()).find(Boolean) || '';
     const rows = [];
-    let cols = null;
-    const splitCsv = line => { const out = []; let cur = '', q = false; for (const ch of line) { if (ch === '"') q = !q; else if ((ch === ',' || ch === ';' || ch === '\t') && !q) { out.push(cur); cur = ''; } else cur += ch; } out.push(cur); return out.map(c => c.trim()); };
-    if (lines.length && /e-?mail/i.test(lines[0]) && !/@/.test(lines[0])) cols = splitCsv(lines.shift()).map(h => h.toLowerCase());
-    const idx = re => cols ? cols.findIndex(c => re.test(c)) : -1;
-    const ei = idx(/^(e-?mail|email[_ ]?address)$/), fi = idx(/^(first[_ ]?name|firstname|given[_ ]?name)$/), ni = idx(/^(name|full[_ ]?name)$/);
-    const ci = idx(/(consent|opt[_ -]?in|subscribed|permission|gdpr|marketing)/), si = idx(/^(source|signup[_ ]?source|origin)$/), di = idx(/(consent[_ ]?date|opt[_ -]?in[_ ]?date|signup[_ ]?date|date)/);
-    lines.forEach(line => {
-      if (cols) {
-        const c = splitCsv(line);
-        rows.push({ email: (c[ei] || '').toLowerCase(), first_name: fi >= 0 ? c[fi] || '' : (ni >= 0 ? (c[ni] || '').split(' ')[0] : ''),
-          consent: ci >= 0 ? (NL.lists.yes(c[ci]) ? 'yes' : NL.lists.no(c[ci]) ? 'no' : '') : '', source: si >= 0 ? c[si] || '' : '', date: di >= 0 ? c[di] || '' : '', raw: line });
-        return;
-      }
+    if (/e-?mail/i.test(first) && !/@/.test(first)) {
+      const delim = NL.lists.delimiter(first), all = NL.lists.csv(src, delim), head = all.shift();
+      const { ei, fi, ni, ci, si, di } = NL.lists.columns(head, all);
+      all.forEach(c => rows.push({ email: ei >= 0 ? NL.lists.clean(c[ei]) : '', first_name: fi >= 0 ? c[fi] || '' : (ni >= 0 ? (c[ni] || '').split(/\s+/)[0] : ''),
+        consent: ci >= 0 ? (NL.lists.yes(c[ci]) ? 'yes' : NL.lists.no(c[ci]) ? 'no' : '') : '', source: si >= 0 ? c[si] || '' : '', date: di >= 0 ? c[di] || '' : '', raw: c.join(delim === '\t' ? ' ' : delim) }));
+      return rows;
+    }
+    src.split(/\r?\n/).map(l => l.trim()).filter(Boolean).forEach(line => {
       line.split(/;|,(?=[^,]*@)/).forEach(part => {
         part = part.trim(); if (!part) return;
         const m = part.match(/([^\s,;<>"]+@[^\s,;<>"]+)/);
         const name = m ? part.replace(m[0], '').replace(/[<>",]/g, ' ').trim().split(/\s+/)[0] || '' : '';
-        rows.push({ email: m ? m[1].toLowerCase().replace(/[.)]+$/, '') : '', first_name: name, consent: '', source: '', date: '', raw: part });
+        rows.push({ email: m ? NL.lists.clean(m[1]) : '', first_name: name, consent: '', source: '', date: '', raw: part });
       });
     });
     return rows;
@@ -45,9 +79,9 @@ NL.lists = {
 
   /* Classify every row before import */
   analyze(rows, state) {
-    const have = new Set(state.subscribers.map(s => s.email));
+    const have = new Set(state.subscribers.map(s => String(s.email || '').toLowerCase()));
     const supp = new Set((state.suppress || []).map(s => s.toLowerCase()));
-    const seen = new Set();
+    const seen = new Set(), roles = new Set(NL.lists.role), disposable = new Set(NL.lists.disposable);
     const g = { ok: [], typo: [], role: [], disposable: [], dup: [], existing: [], suppressed: [], invalid: [], declined: [] };
     rows.forEach(r => {
       if (!r.email || !NL.lists.valid(r.email)) { g.invalid.push(r); return; }
@@ -58,10 +92,10 @@ NL.lists = {
       if (seen.has(key)) { g.dup.push(r); return; }
       seen.add(key);
       if (have.has(key)) { g.existing.push(r); return; }
-      if (supp.has(key)) { g.suppressed.push(r); return; }
+      if (supp.has(key) || supp.has(r.email)) { g.suppressed.push(r); return; }
       if (r.consent === 'no') { g.declined.push(r); return; }
-      if (NL.lists.disposable.includes(domain)) { g.disposable.push(r); return; }
-      if (NL.lists.role.includes(local.replace(/[._-]?\d+$/, ''))) { g.role.push(r); return; }
+      if (disposable.has(domain)) { g.disposable.push(r); return; }
+      if (roles.has(local.replace(/[._-]?\d+$/, ''))) { g.role.push(r); return; }
       if (fix) { g.typo.push(r); return; }
       g.ok.push(r);
     });
@@ -85,7 +119,7 @@ NL.lists = {
 
 NL.ext.push(function (ctx) {
   const esc = NL.esc, L = NL.lists, A = ctx.A;
-  const today = () => new Date().toISOString().slice(0, 10);
+  const today = () => NL.localDate();
   const badge = c => c === 'confirmed' ? '<span class="badge ok">Confirmed</span>' : c === 'requested' ? '<span class="badge wait">Asked</span>' : '<span class="badge no">No permission yet</span>';
 
   /* ---------- Import review ---------- */
@@ -124,13 +158,13 @@ NL.ext.push(function (ctx) {
     if (v.fixTypos) take = take.concat(g.typo.map(x => Object.assign({}, x, { email: x.suggest }))); else take = take.concat(g.typo);
     if (v.incRole) take = take.concat(g.role);
     if (v.incDisp) take = take.concat(g.disposable);
-    const now = new Date().toISOString();
+    const now = new Date().toISOString(), isRole = new Set(g.role);
     take.forEach(x => st.subscribers.push({
       email: x.email, first_name: x.first_name || '',
       consent: x.consent === 'yes' || confirmedBasis ? 'confirmed' : 'unknown',
       source: x.source || v.source || ({ form: 'Signup form', optin: 'Opted-in customer or contact', event: 'Event signup', unknown: 'Imported, not yet confirmed' }[v.basis]),
       consentDate: x.consent === 'yes' || confirmedBasis ? (x.date || v.date || today()) : '', addedAt: now,
-      role: g.role.includes(x) || undefined
+      role: isRole.has(x) || undefined
     }));
     ctx.save(); ctx.renderStage();
     const unk = take.filter(x => !(x.consent === 'yes' || confirmedBasis)).length;
@@ -221,7 +255,7 @@ NL.ext.push(function (ctx) {
     if (r.id !== 'ok') return;
     st.suppress = Array.from(new Set(String(r.el._values.list).split(/[\s,;]+/).map(x => x.trim().toLowerCase()).filter(L.valid)));
     const before = st.subscribers.length; const set = new Set(st.suppress);
-    st.subscribers = st.subscribers.filter(s => !set.has(s.email));
+    st.subscribers = st.subscribers.filter(s => !set.has(String(s.email || '').toLowerCase()));
     ctx.save(); ctx.renderStage(); ctx.toast(st.suppress.length + ' on the do-not-email list' + (before - st.subscribers.length ? ', ' + (before - st.subscribers.length) + ' removed from your list' : ''));
   };
 });

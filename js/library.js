@@ -8,7 +8,7 @@ NL.library = (function () {
   /* The issue is written before the index, so the index never points at a missing issue. */
   async function save(state, note, id) {
     const m = state.meta, entry = { id: id || Date.now().toString(36) + NL.uid(), name: m.name, issue: m.issue, subject: m.subject || '', note: note || '', words: NL.wordCount(state), savedAt: new Date().toISOString() };
-    await V().writeJSON(fileOf(entry.id), NL.persist.withoutKeys(state));
+    await V().writeJSON(fileOf(entry.id), NL.keys.scrub(NL.persist.withoutKeys(state)));
     await V().writeJSON('library.json', [entry].concat((await list()).filter(x => x.id !== entry.id)));
     return entry;
   }
@@ -36,20 +36,23 @@ NL.ext.push(function (ctx) {
   const box = () => document.querySelector('.scrim .modal');
   const fail = e => ctx.toast(e.message, true);
 
-  /* Puts another issue on the desk. AI and Kit settings stay as they are, and so does the do-not-email
-     list: an older issue must never bring back someone who has since unsubscribed. */
+  /* Puts another issue on the desk. AI settings stay as they are, and so does the do-not-email
+     list: an older issue must never bring back someone who has since unsubscribed. API keys live only in the
+     encrypted key store, so any key field in an opened file is dropped. */
   ctx.replaceState = function (next) {
     const cur = ctx.state;
-    next.suppress = Array.from(new Set((next.suppress || []).concat(cur.suppress || [])));
+    next.suppress = Array.from(new Set((Array.isArray(next.suppress) ? next.suppress : []).concat(cur.suppress || []).map(x => String(x).trim().toLowerCase()).filter(Boolean)));
     const stop = new Set(next.suppress);
     if (next.subscribers) next.subscribers = next.subscribers.filter(x => !stop.has(String(x.email).toLowerCase()));
-    next.ai = cur.ai; next.kit = Object.assign({}, next.kit, { apiKey: cur.kit.apiKey, remember: cur.kit.remember });
+    next.ai = cur.ai; next.kit = Object.assign({}, next.kit); NL.keys.scrub(next);
     ctx.state = ctx.merge(NL.sampleState(), next);
     ctx.go(ctx.state.stage || 1);
+    /* Undo must not step back into the draft that was just put away (needs ctx.resetUndo from app.js). */
+    if (ctx.resetUndo) ctx.resetUndo();
   };
   async function drawLibrary() {
     const el = box().querySelector('#libList'), all = await NL.library.list();
-    el.innerHTML = all.length ? all.map(x => '<li data-id="' + esc(x.id) + '"><div><b>' + esc(x.name) + ', issue ' + esc(x.issue) + '</b><br><small>' + esc(x.subject || 'No subject yet') + '<br>' + (x.note ? esc(x.note) + ', ' : '') + when(x.savedAt) + ', ' + x.words + ' words</small></div><button class="btn sm pri" data-lib="open">Open</button><button class="btn sm ghost" data-lib="remove" aria-label="Delete ' + esc(x.name) + ' issue ' + esc(x.issue) + '">Delete</button></li>').join('') : '<li class="muted">Nothing saved yet. Shipped issues are added here for you.</li>';
+    el.innerHTML = all.length ? all.map(x => '<li data-id="' + esc(x.id) + '"><div><b>' + esc(x.name) + ', issue ' + esc(x.issue) + '</b><br><small>' + esc(x.subject || 'No subject yet') + '<br>' + (x.note ? esc(x.note) + ', ' : '') + esc(when(x.savedAt)) + ', ' + (Number(x.words) || 0) + ' words</small></div><button class="btn sm pri" data-lib="open">Open</button><button class="btn sm ghost" data-lib="remove" aria-label="Delete ' + esc(x.name) + ' issue ' + esc(x.issue) + '">Delete</button></li>').join('') : '<li class="muted">Nothing saved yet. Shipped issues are added here for you.</li>';
   }
   A.openLibrary = async function () {
     const p = ctx.modal('Library', '<p class="small muted">Keep finished issues, templates or a second newsletter. Opening one saves your current draft here first.</p><button class="btn pri" id="libSave" style="margin-top:12px">Save current draft</button><ul class="items" id="libList"></ul>', [{ id: 'close', label: 'Close' }]);

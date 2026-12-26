@@ -9,32 +9,72 @@ NL.esc = function (s) {
   });
 };
 
+NL.unesc = function (s) {
+  return String(s == null ? '' : s).replace(/&(amp|lt|gt|quot|#39);/g, function (m, k) {
+    return { amp: '&', lt: '<', gt: '>', quot: '"', '#39': "'" }[k];
+  });
+};
+
+/* Colours go straight into style attributes, so only plain hex colours are accepted.
+   Anything else (for example a crafted project file) falls back to the palette. */
+NL.safeColor = function (v) {
+  const x = String(v == null ? '' : v).trim();
+  return /^#(?:[0-9a-f]{3}|[0-9a-f]{4}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(x) ? x : '';
+};
+
+/* Links in the email may only be web or mail links. javascript:, data: and the like become ''. */
+NL.safeUrl = function (u) {
+  const x = String(u == null ? '' : u).trim();
+  if (/^\{\{\s*[a-z_.]+\s*\}\}$/i.test(x)) return x; /* Kit tags such as {{ unsubscribe_url }} */
+  if (!x || /[\u0000-\u001f\u007f\s]/.test(x)) return '';
+  return /^(https?:\/\/[^\s/?#]+\.[^\s]*|mailto:[^\s]+@[^\s]+)$/i.test(x) ? x : '';
+};
+
+/* Adds utm_source, utm_medium and utm_campaign to web links when link tracking is on in stage 3.
+   Links that already carry utm_ parameters are left alone, so a sponsor's own tags win. */
+NL.trackUrl = function (u, state) {
+  const t = state && state.delivery && state.delivery.utm;
+  if (!t || !t.on || !/^https?:\/\//i.test(u || '')) return u;
+  try {
+    const x = new URL(u);
+    if (Array.from(x.searchParams.keys()).some(k => /^utm_/i.test(k))) return u;
+    const m = state.meta || {};
+    x.searchParams.set('utm_source', String(t.source || 'newsletter').trim() || 'newsletter');
+    x.searchParams.set('utm_medium', String(t.medium || 'email').trim() || 'email');
+    x.searchParams.set('utm_campaign', String(t.campaign || '').trim() || NL.slug(m.name) + '-issue-' + (m.issue || 1));
+    return x.href;
+  } catch (e) { return u; }
+};
+
 NL.palette = function (state, variant) {
   const p = NL.palettes.find(x => x.id === state.theme.palette) || NL.palettes[0];
-  const c = Object.assign({}, p[variant]);
-  if (state.style.accentOverride) c.accent = state.style.accentOverride;
+  const c = Object.assign({}, p[variant]), st = state.style || {}, ok = NL.safeColor;
+  if (ok(st.accentOverride)) c.accent = ok(st.accentOverride);
   const active = state.theme.mode === 'dark' ? 'dark' : 'light';
   if (variant === active) {
-    if (state.style.bgOverride) c.bg = state.style.bgOverride;
-    if (state.style.surfaceOverride) c.surface = state.style.surfaceOverride;
-    if (state.style.textOverride) c.text = state.style.textOverride;
+    if (ok(st.bgOverride)) c.bg = ok(st.bgOverride);
+    if (ok(st.surfaceOverride)) c.surface = ok(st.surfaceOverride);
+    if (ok(st.textOverride)) c.text = ok(st.textOverride);
   }
   return c;
 };
 
 NL.font = function (id) { return (NL.fonts.find(f => f.id === id) || NL.fonts[0]).stack; };
 
-/* Tiny Markdown subset: **bold**, *italic*, [text](https://url), "- " lists, blank-line paragraphs */
-NL.inlineMd = function (escaped, linkColor) {
-  let s = escaped.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, function (m, t, u) {
-    return '<a class="x-ac" href="' + u + '" style="color:' + linkColor + ';text-decoration:underline;">' + t + '</a>';
+/* Tiny Markdown subset: **bold**, *italic*, [text](https://url), "- " lists, blank-line paragraphs.
+   Links are set aside first, so a * or ** inside an address can never break the link. */
+NL.inlineMd = function (escaped, linkColor, linkFn) {
+  const emph = t => t.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>').replace(/(^|[^*])\*([^*\s][^*]*)\*/g, '$1<em>$2</em>');
+  const links = [];
+  let s = String(escaped).replace(/\u0000/g, '').replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, function (m, t, u) {
+    const href = linkFn ? NL.esc(linkFn(NL.unesc(u))) : u;
+    links.push('<a class="x-ac" href="' + href + '" style="color:' + linkColor + ';text-decoration:underline;">' + emph(t) + '</a>');
+    return '\u0000' + (links.length - 1) + '\u0000';
   });
-  s = s.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
-  s = s.replace(/(^|[^*])\*([^*\s][^*]*)\*/g, '$1<em>$2</em>');
-  return s;
+  return emph(s).replace(/\u0000(\d+)\u0000/g, (m, i) => links[+i]);
 };
 
-NL.md = function (text, c, size, font, lh) {
+NL.md = function (text, c, size, font, lh, linkFn) {
   const blocks = String(text || '').trim().split(/\n\s*\n/);
   const pStyle = 'margin:0 0 12px;font-family:' + font + ';font-size:' + size + 'px;line-height:' + (lh || 1.6) + ';color:' + c.text + ';';
   const isLi = l => /^\s*[-*]\s+/.test(l);
@@ -47,8 +87,8 @@ NL.md = function (text, c, size, font, lh) {
     });
     return groups.map(g => g.kind === 'ul'
       ? '<ul style="margin:0 0 12px;padding-left:20px;">' + g.lines.map(l =>
-        '<li class="x-tx" style="' + pStyle + 'margin:0 0 6px;">' + NL.inlineMd(NL.esc(l.replace(/^\s*[-*]\s+/, '')), c.accent) + '</li>').join('') + '</ul>'
-      : '<p class="x-tx" style="' + pStyle + '">' + g.lines.map(l => NL.inlineMd(NL.esc(l), c.accent)).join('<br>') + '</p>').join('');
+        '<li class="x-tx" style="' + pStyle + 'margin:0 0 6px;">' + NL.inlineMd(NL.esc(l.replace(/^\s*[-*]\s+/, '')), c.accent, linkFn) + '</li>').join('') + '</ul>'
+      : '<p class="x-tx" style="' + pStyle + '">' + g.lines.map(l => NL.inlineMd(NL.esc(l), c.accent, linkFn)).join('<br>') + '</p>').join('');
   }).join('');
 };
 
@@ -69,23 +109,26 @@ NL.render = function (state, opts) {
   const shadow = st.imageShadow ? 'box-shadow:0 8px 24px rgba(0,0,0,.18);' : '';
   /* In the app preview, swap the hosted Digital Futurist logo for the bundled copy so it shows offline and inside claude.ai */
   const src = u => (opts.assetBase && u === NL.DF_LOGO) ? opts.assetBase + 'icons/df-logo.jpg' : u;
+  /* Every link is checked (web or mail only) and, when link tracking is on, gets UTM tags. */
+  const track = u => NL.trackUrl(u, state), link = u => { const x = NL.safeUrl(u); return x ? track(x) : ''; };
 
   const ed = p => opts.editable ? ' data-edit="' + p + '" contenteditable="true" spellcheck="true"' : '';
   const body = (text, p, size) => opts.editable
     ? '<div class="x-tx"' + ed(p) + ' style="white-space:pre-wrap;margin:0 0 12px;font-family:' + bf + ';font-size:' + (size || base) + 'px;line-height:' + LH + ';color:' + c.text + ';">' + esc(text) + '</div>'
-    : NL.md(text, c, size || base, bf, LH);
+    : NL.md(text, c, size || base, bf, LH, track);
   const h = (tag, text, p, size, extra) => '<' + tag + ' class="x-tx"' + ed(p) + ' style="margin:0 0 8px;font-family:' + hf + ';font-size:' + size + 'px;line-height:1.2;font-weight:700;color:' + c.text + ';' + (extra || '') + '">' + esc(text) + '</' + tag + '>';
   const img = (im, w, r) => (showImg && im && im.src)
     ? '<img src="' + esc(src(im.src)) + '" alt="' + esc(im.alt || '') + '" width="' + w + '" style="display:block;width:100%;max-width:' + w + 'px;height:auto;border:0;border-radius:' + (r == null ? R : r) + 'px;margin:0 0 12px;' + shadow + '">'
       + (im.credit ? '<div class="x-mu" style="font-family:' + bf + ';font-size:12px;color:' + c.muted + ';margin:-6px 0 12px;">' + esc(im.credit) + '</div>' : '')
     : '';
   const button = (s) => {
-    if (!s.link) return '';
+    const to = link(s.link);
+    if (!to) return '';
     const label = esc(s.linkLabel || 'Read more');
-    const href = esc(s.link);
+    const href = esc(to);
     if (st.buttonStyle === 'text') return '<p style="margin:0 0 12px;"><a class="x-ac" href="' + href + '" style="font-family:' + bf + ';font-size:' + base + 'px;color:' + c.accent + ';font-weight:700;text-decoration:none;">' + label + ' &rarr;</a></p>';
     const filled = st.buttonStyle !== 'outline';
-    return '<table role="presentation" cellpadding="0" cellspacing="0" style="margin:4px 0 14px;"><tr><td class="' + (filled ? 'x-acb' : 'x-bd') + '" style="border-radius:' + Math.min(R, 24) + 'px;' + (filled ? 'background:' + c.accent + ';' : 'border:2px solid ' + c.accent + ';') + '">'
+    return '<table role="presentation" cellpadding="0" cellspacing="0" style="margin:4px 0 14px;"><tr><td class="' + (filled ? 'x-acb' : 'x-bd') + '" style="mso-padding-alt:10px 18px;border-radius:' + Math.min(R, 24) + 'px;' + (filled ? 'background:' + c.accent + ';' : 'border:2px solid ' + c.accent + ';') + '">'
       + '<a class="' + (filled ? 'x-acb' : 'x-ac') + '" href="' + href + '" style="display:inline-block;padding:10px 18px;font-family:' + bf + ';font-size:' + (base - 1) + 'px;font-weight:700;text-decoration:none;color:' + (filled ? c.onAccent : c.accent) + ';">' + label + '</a></td></tr></table>';
   };
   const rule = '<div class="x-acb" style="height:3px;width:48px;background:' + c.accent + ';margin:0 0 14px;font-size:0;line-height:0;">&nbsp;</div>';
@@ -126,11 +169,11 @@ NL.render = function (state, opts) {
   const sp = NL.sponsorFor(state);
   const spRow = sp ? NL.sponsorBlock(sp, state, { c, bf, hf, base, S, R, W, LH, esc, src, showImg }) : '';
   const spPlace = (state.sponsorCfg && state.sponsorCfg.placement) || 'middle';
-  const cta = state.cta;
+  const cta = state.cta, ctaUrl = cta ? link(cta.url) : '';
   const ctaRow = (cta && cta.on && (cta.title || cta.body) && !(sp && cta.onlyWithoutSponsor)) ? '<tr><td style="padding:' + S + 'px ' + S + 'px 0;"><table role="presentation" width="100%" class="x-bd" style="border:2px solid ' + c.accent + ';border-radius:' + R + 'px;"><tr><td style="padding:' + Math.max(16, Math.round(S * 0.75)) + 'px;text-align:center;">'
     + (cta.title ? h('h2', cta.title, 'cta.title', Math.round(base * 1.3)) : '')
     + (cta.body ? body(cta.body, 'cta.body') : '')
-    + (cta.url ? '<table role="presentation" cellpadding="0" cellspacing="0" align="center" style="margin:6px auto 0;"><tr><td class="x-acb" style="border-radius:' + Math.min(R, 24) + 'px;background:' + c.accent + ';"><a class="x-acb" href="' + esc(cta.url) + '" style="display:inline-block;padding:11px 22px;font-family:' + bf + ';font-size:' + base + 'px;font-weight:700;text-decoration:none;color:' + c.onAccent + ';">' + esc(cta.label || 'Learn more') + '</a></td></tr></table>' : '')
+    + (ctaUrl ? '<table role="presentation" cellpadding="0" cellspacing="0" align="center" style="margin:6px auto 0;"><tr><td class="x-acb" style="mso-padding-alt:11px 22px;border-radius:' + Math.min(R, 24) + 'px;background:' + c.accent + ';"><a class="x-acb" href="' + esc(ctaUrl) + '" style="display:inline-block;padding:11px 22px;font-family:' + bf + ';font-size:' + base + 'px;font-weight:700;text-decoration:none;color:' + c.onAccent + ';">' + esc(cta.label || 'Learn more') + '</a></td></tr></table>' : '')
     + '</td></tr></table></td></tr>' : '';
   if (state.hero && state.hero.src && showImg) html += '<tr><td style="padding:' + Math.round(S / 2) + 'px ' + S + 'px 0;">' + img(state.hero, W - S * 2) + '</td></tr>';
   if (m.greetingOn) {
@@ -235,20 +278,21 @@ NL.render = function (state, opts) {
 
   /* ---------- Footer ---------- */
   const social = (state.social || []).filter(x => x && /^https?:\/\//.test(x.url || ''));
-  const unsub = kitLiquid ? '{{ unsubscribe_url }}' : (m.unsubscribeUrl || '#');
+  const unsub = kitLiquid ? '{{ unsubscribe_url }}' : (NL.safeUrl(m.unsubscribeUrl) || '#');
+  const webUrl = NL.safeUrl(m.webUrl), subUrl = NL.safeUrl(m.subscribeUrl);
   const addr = m.address ? esc(m.address) : (kitLiquid ? '{{ address }}' : '');
   const fa = st.footerAlign === 'left' ? 'left' : 'center';
   const pills = st.socialStyle === 'pills';
   const socialHtml = social.length ? '<div style="font-family:' + bf + ';font-size:13px;line-height:' + (pills ? '1' : '2') + ';margin:0 0 ' + (pills ? 12 : 8) + 'px;">' + social.map(x => pills
     ? '<a class="x-ac x-bd" href="' + esc(x.url) + '" style="display:inline-block;margin:0 4px 8px 0;padding:6px 12px;border:1px solid ' + c.border + ';border-radius:999px;color:' + c.accent + ';text-decoration:none;font-weight:700;">' + esc(x.label || x.url) + '</a>'
     : '<a class="x-ac" href="' + esc(x.url) + '" style="color:' + c.accent + ';text-decoration:none;font-weight:700;">' + esc(x.label || x.url) + '</a>').join(pills ? '' : ' &nbsp;&middot;&nbsp; ') + '</div>' : '';
-  const fwd = st.forwardLine ? '<div class="x-mu" style="font-family:' + bf + ';font-size:13px;color:' + c.muted + ';margin:0 0 10px;">Enjoyed this issue? Forward it to a friend.' + (m.subscribeUrl ? ' Was this forwarded to you? <a class="x-ac" href="' + esc(m.subscribeUrl) + '" style="color:' + c.accent + ';text-decoration:underline;">Subscribe here</a>.' : '') + '</div>' : '';
+  const fwd = st.forwardLine ? '<div class="x-mu" style="font-family:' + bf + ';font-size:13px;color:' + c.muted + ';margin:0 0 10px;">Enjoyed this issue? Forward it to a friend.' + (subUrl ? ' Was this forwarded to you? <a class="x-ac" href="' + esc(subUrl) + '" style="color:' + c.accent + ';text-decoration:underline;">Subscribe here</a>.' : '') + '</div>' : '';
   const footer = '<tr><td style="padding:' + S + 'px ' + S + 'px ' + S + 'px;text-align:' + fa + ';">'
     + '<table role="presentation" width="100%" class="x-bd" style="border-top:1px solid ' + c.border + ';"><tr><td style="padding-top:' + Math.round(S * 0.75) + 'px;text-align:' + fa + ';">' + fwd + socialHtml
     + (m.footer ? '<div class="x-mu"' + ed('meta.footer') + ' style="font-family:' + bf + ';font-size:13px;line-height:1.6;color:' + c.muted + ';margin:0 0 8px;">' + esc(m.footer) + '</div>' : '')
     + (addr ? '<div class="x-mu" style="font-family:' + bf + ';font-size:12px;color:' + c.muted + ';margin:0 0 8px;">' + addr + '</div>' : '')
     + '<div style="font-family:' + bf + ';font-size:13px;">'
-    + (m.webUrl ? '<a class="x-ac" href="' + esc(m.webUrl) + '" style="color:' + c.accent + ';text-decoration:underline;">View in browser</a> &nbsp;&middot;&nbsp; ' : '')
+    + (webUrl ? '<a class="x-ac" href="' + esc(webUrl) + '" style="color:' + c.accent + ';text-decoration:underline;">View in browser</a> &nbsp;&middot;&nbsp; ' : '')
     + '<a class="x-ac" href="' + esc(unsub) + '" style="color:' + c.accent + ';text-decoration:underline;">Unsubscribe</a></div>'
     + '</td></tr></table></td></tr>';
 
@@ -261,16 +305,20 @@ NL.render = function (state, opts) {
     + '.x-ac{color:' + D.accent + '!important}.x-acb{background-color:' + D.accent + '!important;color:' + D.onAccent + '!important}}' : '';
   const editCss = opts.editable ? '[data-edit]{outline:1px dashed transparent;outline-offset:3px;border-radius:3px;cursor:text}[data-edit]:hover{outline-color:' + c.accent + '}[data-edit]:focus{outline:2px solid ' + c.accent + '}' : '';
 
+  const pre = String(m.preheader || '').trim();
   return '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
+    + '<meta http-equiv="X-UA-Compatible" content="IE=edge"><meta name="x-apple-disable-message-reformatting"><meta name="format-detection" content="telephone=no,date=no,address=no,email=no,url=no">'
     + '<meta name="color-scheme" content="' + (mode === 'auto' ? 'light dark' : mode) + '"><meta name="supported-color-schemes" content="' + (mode === 'auto' ? 'light dark' : mode) + '">'
     + '<title>' + esc(m.subject || m.name) + '</title><style>body{margin:0;padding:0;-webkit-text-size-adjust:100%}img{-ms-interpolation-mode:bicubic}table{border-collapse:collapse}'
     + 'a{word-break:break-word}@media (max-width:620px){.nl-wrap{width:100%!important}.nl-col{display:block!important;width:100%!important;padding:0 0 12px!important}}' + darkCss + editCss + '</style></head>'
     + '<body class="x-bg" style="margin:0;padding:0;background:' + c.bg + ';">'
-    + '<div style="display:none;max-height:0;overflow:hidden;mso-hide:all;">' + esc(m.preheader || '') + '&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;</div>'
+    /* The preheader is followed by invisible filler, so inboxes do not run on into the body text after it. */
+    + (pre ? '<div style="display:none;font-size:1px;line-height:1px;max-height:0;max-width:0;opacity:0;overflow:hidden;mso-hide:all;color:transparent;">' + esc(pre) + '&#847;&zwnj;&nbsp;'.repeat(60) + '</div>' : '')
+    + '<div role="article" aria-roledescription="email" aria-label="' + esc(m.subject || m.name) + '" lang="en">'
     + '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" class="x-bg" style="background:' + c.bg + ';"><tr><td align="center" style="padding:' + Math.round(S * 0.75) + 'px 10px;">'
     + '<table role="presentation" class="nl-wrap ' + containerCls + '" width="' + W + '" cellpadding="0" cellspacing="0" style="width:' + W + 'px;max-width:100%;' + container + '">'
     + masthead + html + footer
-    + '</table></td></tr></table></body></html>';
+    + '</table></td></tr></table></div></body></html>';
 };
 
 NL.wordCount = function (state) {
@@ -284,34 +332,49 @@ NL.fmtDate = function (iso) {
   catch (e) { return iso; }
 };
 
+/* Shared by the Markdown and plain-text versions: checked, tracked links, and the footer lines
+   (postal address, web version, unsubscribe) that email laws expect in every version of an issue. */
+NL.textLink = function (u, state) { const x = NL.safeUrl(u); return x ? NL.trackUrl(x, state) : ''; };
+NL.mdLinks = function (text, state) {
+  return String(text || '').replace(/\]\((https?:\/\/[^\s)]+)\)/g, (m, u) => '](' + (NL.textLink(u, state) || u) + ')');
+};
+NL.footerLines = function (state, md) {
+  const m = state.meta, out = [], web = NL.safeUrl(m.webUrl), unsub = NL.safeUrl(m.unsubscribeUrl);
+  if (m.address) out.push(m.address);
+  if (web) out.push(md ? '[View in browser](' + web + ')' : 'View in browser: ' + web);
+  if (unsub) out.push(md ? '[Unsubscribe](' + unsub + ')' : 'Unsubscribe: ' + unsub);
+  return out;
+};
+
 NL.toMarkdown = function (state) {
-  const m = state.meta, out = [];
+  const m = state.meta, out = [], L = u => NL.textLink(u, state), body = t => NL.mdLinks(t, state);
   out.push('# ' + m.name);
   if (m.tagline) out.push('_' + m.tagline + '_');
   out.push([m.issue ? 'Issue ' + m.issue : '', m.date ? NL.fmtDate(m.date) : ''].filter(Boolean).join(' - '));
   if (state.hero && state.hero.src && !state.hero.src.startsWith('data:')) out.push('![' + (state.hero.alt || '') + '](' + state.hero.src + ')');
-  if (m.intro) out.push(m.intro);
+  if (m.intro) out.push(body(m.intro));
   state.topics.filter(t => t.include !== false).forEach(t => {
     out.push('## ' + t.title);
     if (t.intro) out.push('_' + t.intro + '_');
     t.subs.filter(s => s.include !== false).forEach(s => {
       out.push('### ' + s.title);
-      if (s.body) out.push(s.body);
-      if (s.link) out.push('[' + (s.linkLabel || 'Read more') + '](' + s.link + ')');
+      if (s.body) out.push(body(s.body));
+      if (L(s.link)) out.push('[' + (s.linkLabel || 'Read more') + '](' + L(s.link) + ')');
     });
   });
   NL.sponsorText(state, true).forEach(x => out.push(x));
-  if (state.cta && state.cta.on && state.cta.title && !(NL.sponsorFor(state) && state.cta.onlyWithoutSponsor)) { out.push('## ' + state.cta.title); if (state.cta.body) out.push(state.cta.body); if (state.cta.url) out.push('[' + (state.cta.label || 'Learn more') + '](' + state.cta.url + ')'); }
+  if (state.cta && state.cta.on && state.cta.title && !(NL.sponsorFor(state) && state.cta.onlyWithoutSponsor)) { out.push('## ' + state.cta.title); if (state.cta.body) out.push(body(state.cta.body)); if (L(state.cta.url)) out.push('[' + (state.cta.label || 'Learn more') + '](' + L(state.cta.url) + ')'); }
   out.push('---');
   if (m.footer) out.push(m.footer);
-  const soc = (state.social || []).filter(x => x && x.url);
+  const soc = (state.social || []).filter(x => x && NL.safeUrl(x.url));
   if (soc.length) out.push(soc.map(x => '[' + (x.label || x.url) + '](' + x.url + ')').join(' - '));
+  NL.footerLines(state, true).forEach(x => out.push(x));
   return out.filter(x => x !== '').join('\n\n') + '\n';
 };
 
 NL.toText = function (state) {
-  const m = state.meta, out = [];
-  const strip = s => String(s || '').replace(/\*\*([^*]+)\*\*/g, '$1').replace(/\*([^*]+)\*/g, '$1').replace(/\[([^\]]+)\]\(([^)]+)\)/g, '$1 ($2)');
+  const m = state.meta, out = [], L = u => NL.textLink(u, state);
+  const strip = s => NL.mdLinks(s, state).replace(/\*\*([^*]+)\*\*/g, '$1').replace(/\*([^*]+)\*/g, '$1').replace(/\[([^\]]+)\]\(([^)]+)\)/g, '$1 ($2)');
   out.push(m.name.toUpperCase());
   if (m.tagline) out.push(m.tagline);
   out.push([m.issue ? 'Issue ' + m.issue : '', m.date ? NL.fmtDate(m.date) : ''].filter(Boolean).join(' - '));
@@ -323,15 +386,15 @@ NL.toText = function (state) {
     t.subs.filter(s => s.include !== false).forEach(s => {
       out.push('-- ' + s.title);
       if (s.body) out.push(strip(s.body));
-      if (s.link) out.push((s.linkLabel || 'Read more') + ': ' + s.link);
+      if (L(s.link)) out.push((s.linkLabel || 'Read more') + ': ' + L(s.link));
     });
   });
   NL.sponsorText(state, false).forEach(x => out.push(x));
-  if (state.cta && state.cta.on && state.cta.title && !(NL.sponsorFor(state) && state.cta.onlyWithoutSponsor)) { out.push('== ' + state.cta.title + ' =='); if (state.cta.body) out.push(strip(state.cta.body)); if (state.cta.url) out.push((state.cta.label || 'Learn more') + ': ' + state.cta.url); }
+  if (state.cta && state.cta.on && state.cta.title && !(NL.sponsorFor(state) && state.cta.onlyWithoutSponsor)) { out.push('== ' + state.cta.title + ' =='); if (state.cta.body) out.push(strip(state.cta.body)); if (L(state.cta.url)) out.push((state.cta.label || 'Learn more') + ': ' + L(state.cta.url)); }
   out.push('----');
   if (m.footer) out.push(m.footer);
-  (state.social || []).filter(x => x && x.url).forEach(x => out.push((x.label || 'Link') + ': ' + x.url));
-  if (m.unsubscribeUrl) out.push('Unsubscribe: ' + m.unsubscribeUrl);
+  (state.social || []).filter(x => x && NL.safeUrl(x.url)).forEach(x => out.push((x.label || 'Link') + ': ' + x.url));
+  NL.footerLines(state, false).forEach(x => out.push(x));
   return out.filter(Boolean).join('\n\n') + '\n';
 };
 
@@ -346,7 +409,8 @@ NL.sponsorBlock = function (sp, state, k) {
   const { c, bf, hf, base, S, R, W, LH, esc, src, showImg } = k;
   const cfg = state.sponsorCfg || {};
   const look = cfg.look || 'card';
-  const okUrl = u => /^https?:\/\//.test(u || '');
+  const okUrl = u => /^https?:\/\//.test(NL.safeUrl(u));
+  const track = u => NL.trackUrl(NL.safeUrl(u), state);
   const cardBg = state.layout === 'cards' ? c.surface : c.bg;
   const label = '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 12px;"><tr>'
     + '<td class="x-mu" style="font-family:' + bf + ';font-size:12px;font-weight:700;color:' + c.muted + ';">' + esc(cfg.label || 'Today\'s sponsor') + '</td>'
@@ -357,14 +421,14 @@ NL.sponsorBlock = function (sp, state, k) {
     + (sp.tagline ? '<div class="x-mu" style="font-family:' + bf + ';font-size:13px;color:' + c.muted + ';margin-top:2px;">' + esc(sp.tagline) + '</div>' : '') + '</td></tr></table>';
   const pimg = w => showImg && sp.productImage && sp.productImage.src ? '<img src="' + esc(src(sp.productImage.src)) + '" alt="' + esc(sp.productImage.alt || sp.productName || sp.name) + '" width="' + w + '" style="display:block;width:100%;max-width:' + w + 'px;height:auto;border:0;border-radius:' + Math.min(R, 14) + 'px;margin:0 0 12px;">' : '';
   const pname = sp.productName ? '<div class="x-tx" style="font-family:' + hf + ';font-size:' + (base + 1) + 'px;font-weight:700;color:' + c.text + ';margin:0 0 6px;">' + esc(sp.productName) + '</div>' : '';
-  const content = sp.content ? NL.md(sp.content, c, base - 1, bf, LH) : '';
+  const content = sp.content ? NL.md(sp.content, c, base - 1, bf, LH, track) : '';
   const cta = okUrl(sp.ctaUrl) ? (look === 'minimal'
-    ? '<p style="margin:0 0 10px;"><a class="x-ac" href="' + esc(sp.ctaUrl) + '" style="font-family:' + bf + ';font-size:' + base + 'px;font-weight:700;color:' + c.accent + ';text-decoration:none;">' + esc(sp.ctaLabel || 'Learn more') + ' &rarr;</a></p>'
-    : '<table role="presentation" cellpadding="0" cellspacing="0" style="margin:4px 0 12px;"><tr><td class="x-acb" style="border-radius:' + Math.min(R, 24) + 'px;background:' + c.accent + ';"><a class="x-acb" href="' + esc(sp.ctaUrl) + '" style="display:inline-block;padding:10px 20px;font-family:' + bf + ';font-size:' + (base - 1) + 'px;font-weight:700;text-decoration:none;color:' + c.onAccent + ';">' + esc(sp.ctaLabel || 'Learn more') + '</a></td></tr></table>') : '';
+    ? '<p style="margin:0 0 10px;"><a class="x-ac" href="' + esc(track(sp.ctaUrl)) + '" style="font-family:' + bf + ';font-size:' + base + 'px;font-weight:700;color:' + c.accent + ';text-decoration:none;">' + esc(sp.ctaLabel || 'Learn more') + ' &rarr;</a></p>'
+    : '<table role="presentation" cellpadding="0" cellspacing="0" style="margin:4px 0 12px;"><tr><td class="x-acb" style="mso-padding-alt:10px 20px;border-radius:' + Math.min(R, 24) + 'px;background:' + c.accent + ';"><a class="x-acb" href="' + esc(track(sp.ctaUrl)) + '" style="display:inline-block;padding:10px 20px;font-family:' + bf + ';font-size:' + (base - 1) + 'px;font-weight:700;text-decoration:none;color:' + c.onAccent + ';">' + esc(sp.ctaLabel || 'Learn more') + '</a></td></tr></table>') : '';
   const links = cfg.showLinks !== false ? (sp.links || []).filter(x => okUrl(x.url)) : [];
   const socials = cfg.showSocial !== false ? (sp.social || []).filter(x => okUrl(x.url)) : [];
-  const linkLine = links.length ? '<div style="font-family:' + bf + ';font-size:13px;margin:0 0 6px;">' + links.map(x => '<a class="x-ac" href="' + esc(x.url) + '" style="color:' + c.accent + ';text-decoration:underline;">' + esc(x.label || x.url) + '</a>').join(' &nbsp;&middot;&nbsp; ') + '</div>' : '';
-  const socialLine = socials.length ? '<div class="x-mu" style="font-family:' + bf + ';font-size:12px;color:' + c.muted + ';">Follow ' + esc(sp.name) + ': ' + socials.map(x => '<a class="x-ac" href="' + esc(x.url) + '" style="color:' + c.accent + ';text-decoration:none;">' + esc(x.label || x.url) + '</a>').join(' &middot; ') + '</div>' : '';
+  const linkLine = links.length ? '<div style="font-family:' + bf + ';font-size:13px;margin:0 0 6px;">' + links.map(x => '<a class="x-ac" href="' + esc(track(x.url)) + '" style="color:' + c.accent + ';text-decoration:underline;">' + esc(x.label || x.url) + '</a>').join(' &nbsp;&middot;&nbsp; ') + '</div>' : '';
+  const socialLine = socials.length ? '<div class="x-mu" style="font-family:' + bf + ';font-size:12px;color:' + c.muted + ';">Follow ' + esc(sp.name) + ': ' + socials.map(x => '<a class="x-ac" href="' + esc(NL.safeUrl(x.url)) + '" style="color:' + c.accent + ';text-decoration:none;">' + esc(x.label || x.url) + '</a>').join(' &middot; ') + '</div>' : '';
   const pad = Math.max(16, Math.round(S * 0.75));
   let inner;
   if (look === 'banner' && showImg && sp.productImage && sp.productImage.src) {
@@ -385,8 +449,9 @@ NL.sponsorText = function (state, md) {
   out.push(md ? '## ' + (cfg.label || "Today's sponsor") + ': ' + sp.name + ' (sponsored)' : '== ' + (cfg.label || "Today's sponsor") + ': ' + sp.name + ' (sponsored) ==');
   if (sp.tagline) out.push(sp.tagline);
   if (sp.productName) out.push(md ? '**' + sp.productName + '**' : sp.productName);
-  if (sp.content) out.push(sp.content);
-  if (sp.ctaUrl) out.push(md ? '[' + (sp.ctaLabel || 'Learn more') + '](' + sp.ctaUrl + ')' : (sp.ctaLabel || 'Learn more') + ': ' + sp.ctaUrl);
-  (sp.links || []).concat(sp.social || []).filter(x => x.url).forEach(x => out.push(md ? '- [' + (x.label || x.url) + '](' + x.url + ')' : (x.label || 'Link') + ': ' + x.url));
+  const L = u => NL.textLink(u, state), cta = L(sp.ctaUrl);
+  if (sp.content) out.push(NL.mdLinks(sp.content, state));
+  if (cta) out.push(md ? '[' + (sp.ctaLabel || 'Learn more') + '](' + cta + ')' : (sp.ctaLabel || 'Learn more') + ': ' + cta);
+  (sp.links || []).map(x => ({ label: x.label, url: L(x.url) })).concat((sp.social || []).map(x => ({ label: x.label, url: NL.safeUrl(x.url) }))).filter(x => x.url).forEach(x => out.push(md ? '- [' + (x.label || x.url) + '](' + x.url + ')' : (x.label || 'Link') + ': ' + x.url));
   return out;
 };

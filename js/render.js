@@ -117,8 +117,8 @@ NL.render = function (state, opts) {
     ? '<div class="x-tx"' + ed(p) + ' style="white-space:pre-wrap;margin:0 0 12px;font-family:' + bf + ';font-size:' + (size || base) + 'px;line-height:' + LH + ';color:' + c.text + ';">' + esc(text) + '</div>'
     : NL.md(text, c, size || base, bf, LH, track);
   const h = (tag, text, p, size, extra) => '<' + tag + ' class="x-tx"' + ed(p) + ' style="margin:0 0 8px;font-family:' + hf + ';font-size:' + size + 'px;line-height:1.2;font-weight:700;color:' + c.text + ';' + (extra || '') + '">' + esc(text) + '</' + tag + '>';
-  const img = (im, w, r) => (showImg && im && im.src)
-    ? '<img src="' + esc(src(im.src)) + '" alt="' + esc(im.alt || '') + '" width="' + w + '" style="display:block;width:100%;max-width:' + w + 'px;height:auto;border:0;border-radius:' + (r == null ? R : r) + 'px;margin:0 0 12px;' + shadow + '">'
+  const img = (im, w) => (showImg && im && im.src)
+    ? '<img src="' + esc(src(im.src)) + '" alt="' + esc(im.alt || '') + '" width="' + w + '" style="display:block;width:100%;max-width:' + w + 'px;height:auto;border:0;border-radius:' + R + 'px;margin:0 0 12px;' + shadow + '">'
       + (im.credit ? '<div class="x-mu" style="font-family:' + bf + ';font-size:12px;color:' + c.muted + ';margin:-6px 0 12px;">' + esc(im.credit) + '</div>' : '')
     : '';
   const button = (s) => {

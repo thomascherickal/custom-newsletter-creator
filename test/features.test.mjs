@@ -32,11 +32,12 @@ test('library: opening an issue keeps the current draft and the do-not-email lis
   assert.deepEqual(b.errors, []); a.close(); b.close();
 });
 
-test('starting fresh keeps the old draft in the library', async () => {
+test('starting fresh erases all saved data for the account', async () => {
   const a = await start(); a.fill('[data-bind="meta.name"]', 'Do Not Lose'); await a.NL.auth.lock();
   const b = await openApp({ idb: a.idb, local: a.local() }); await b.signIn();
   b.click(await until(() => b.$('[data-mbtn=fresh]'), 'welcome')); await b.ready();
-  assert.deepEqual(await libraryNames(b), ['Do Not Lose']); a.close(); b.close();
+  assert.deepEqual(await libraryNames(b), []);
+  assert.notEqual(b.$('[data-bind="meta.name"]')?.value, 'Do Not Lose'); a.close(); b.close();
 });
 
 test('ideas: keep one, then turn it into a section', async () => {

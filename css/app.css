@@ -546,3 +546,60 @@ main { padding-bottom: calc(120px + env(safe-area-inset-bottom)); }
 .model small { color: var(--mute); }
 .ownmodel { margin-top: 12px; }
 .ownmodel summary { cursor: pointer; font-weight: 600; }
+
+/* ---------- Clear glass: visible borders, rounded corners everywhere, footer links ---------- */
+.foot { flex-wrap: wrap; }
+.foot-links { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; margin-left: 4px; }
+.foot-links a, .credit a { color: var(--gold); text-decoration: underline; text-underline-offset: 2px; }
+.foot-links a:focus-visible, .credit a:focus-visible { outline: 2px solid var(--edge); outline-offset: 2px; border-radius: 4px; }
+@media (max-width: 760px) { .foot-links { order: 9; width: 100%; justify-content: center; margin: 0; } }
+
+:is(.card, .auth-card, .inbox, .tbl-wrap, .credit, .modal, .bed, .slot, .sub, .opt, .pal, .lay, .meth, .day, .swatch-btn, .theme-card, .toast, pre.log, .cmd, .items li, .chosen li, .grid-stats > div, .hist li) { border-radius: var(--r); }
+:is(.btn, .chip, .seg, .tabs button, .rail button, input:not([type=checkbox], [type=radio], [type=color], [type=range]), select, textarea, .meter, .badge) { border-radius: var(--rb); }
+.bed iframe, .card img, .slot img { border-radius: var(--rb); }
+.top { border-bottom-left-radius: var(--r); border-bottom-right-radius: var(--r); }
+.foot { border-top-left-radius: var(--r); border-top-right-radius: var(--r); }
+
+@supports (background: color-mix(in srgb, red 50%, transparent)) {
+  [data-look] {
+    --glass-edge: color-mix(in srgb, #ffffff calc((var(--hi, 0.3) + 0.24) * 100%), color-mix(in srgb, var(--cyan) 30%, transparent));
+    --glass-ring: 0 0 0 1px color-mix(in srgb, var(--ink) 9%, transparent);
+    --glass-shadow: inset 0 1px 0 var(--glass-hi), inset 0 0 0 1px color-mix(in srgb, #ffffff calc(var(--hi, 0.3) * 40%), transparent), var(--glass-ring), 0 22px 50px -22px color-mix(in srgb, #000000 calc(var(--shade, 0.4) * 100%), transparent);
+    --frost: blur(22px) saturate(var(--sat, 1.5));
+  }
+  /* light themes carry a white sheen across each pane; dark themes keep a plain pane so text contrast holds */
+  :root[data-look=light], :root[data-look=playful], :root[data-look=professional] { --sheen: linear-gradient(135deg, color-mix(in srgb, #ffffff 45%, transparent), transparent 55%); }
+  :is(.card, .auth-card, .inbox, .tbl-wrap, .credit, .modal, .top, .foot) { background-image: var(--sheen, none); border: 1px solid var(--glass-edge); }
+  :is(.btn:not(.pri, .ghost, .mag, [disabled]), .chip, .rail button, .slot, .sub, .opt, .pal, .lay, .meth, .day, .swatch-btn) { border: 1px solid var(--glass-edge); }
+  :is(input, select, textarea):not([type=checkbox], [type=radio], [type=color], [type=range]) { border-color: color-mix(in srgb, var(--edge) 80%, transparent); }
+  :root[data-look=professional] .card { border-top: 1px solid var(--glass-edge); }
+}
+
+/* ---------- Aurora and transparency ----------
+   Soft orbs drift behind the panes so the glass visibly blurs something. They use only the theme's own
+   gradient stops, which the contrast tests already cover. */
+body::after { content: ''; position: fixed; inset: -12vmax; z-index: -1; pointer-events: none;
+  background:
+    radial-gradient(circle 20vmax at 24% 30%, var(--g2) 0, var(--g2) 35%, transparent 100%),
+    radial-gradient(circle 17vmax at 76% 24%, var(--g3) 0, var(--g3) 35%, transparent 100%),
+    radial-gradient(circle 23vmax at 66% 80%, var(--g1) 0, var(--g1) 35%, transparent 100%),
+    radial-gradient(circle 14vmax at 18% 82%, var(--g4) 0, var(--g4) 35%, transparent 100%);
+  animation: aurora 28s ease-in-out infinite alternate; }
+@keyframes aurora { from { transform: translate3d(-3vmax, -2vmax, 0) scale(1); } to { transform: translate3d(3vmax, 3vmax, 0) scale(1.08); } }
+@media (prefers-reduced-motion: reduce) { body::after { animation: none; } }
+
+@supports (background: color-mix(in srgb, red 50%, transparent)) {
+  [data-look] {
+    --glass-strong: color-mix(in srgb, var(--panel) calc((var(--glass, 0.62) + 0.14) * 100%), transparent);
+    --glass-soft: color-mix(in srgb, var(--panel2) 38%, transparent);
+    --glass-field: color-mix(in srgb, var(--panel) 66%, transparent);
+  }
+  :is(.slot, .sub, .opt, .rail button, .chip, .btn:not(.pri, .mag)) { -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+  .btn.pri { background-image: linear-gradient(135deg, color-mix(in srgb, #ffffff 18%, transparent), transparent 60%); }
+  :is(.card, .auth-card) { transition: box-shadow .2s ease, border-color .2s ease; }
+  :is(.card, .auth-card):hover { border-color: color-mix(in srgb, var(--cyan) 45%, var(--glass-edge)); }
+  :is(.btn, .chip, .pal, .lay, .meth) { transition: transform .15s ease, box-shadow .15s ease, border-color .15s ease; }
+  :is(.btn:not([disabled]), .chip, .pal, .lay, .meth):hover { transform: translateY(-1px); }
+  .stage-head h1::before { content: ''; display: block; width: 56px; height: 5px; margin-bottom: 10px; border-radius: 99px; background: linear-gradient(90deg, var(--cyan), var(--mag), var(--gold)); }
+}
+@media (prefers-reduced-transparency: reduce) { body::after { display: none; } }

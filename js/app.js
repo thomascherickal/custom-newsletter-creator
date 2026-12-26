@@ -1108,7 +1108,7 @@
     const host = $('#stage');
     const active = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.bind : null;
     host.innerHTML = [null, s1, s2, s3, () => NL.ui.sponsors(ctx), s4, s5][state.stage]()
-      + '<p class="credit"><img src="icons/icon.svg" alt="" width="28" height="28"> Built by The Digital Futurist - <a href="https://thomascherickal.com" target="_blank" rel="noopener">thomascherickal.com</a> and <a href="https://thedigitalfuturist.com" target="_blank" rel="noopener">thedigitalfuturist.com</a> &middot; <a href="#" data-act="shortcuts">Keyboard shortcuts</a></p>';
+      + '<p class="credit"><img src="icons/icon.svg" alt="" width="28" height="28"> Built by The Digital Futurist - <a href="https://thomascherickal.com" target="_blank" rel="noopener">thomascherickal.com</a> and <a href="https://thedigitalfuturist.com" target="_blank" rel="noopener">thedigitalfuturist.com</a> and <a href="https://thomascherickal.github.io" target="_blank" rel="noopener">thomascherickal.github.io</a> &middot; <a href="#" data-act="shortcuts">Keyboard shortcuts</a></p>';
     syncUndo();
     if (active) { const el = host.querySelector('[data-bind="' + active + '"]'); if (el && el.type !== 'checkbox') el.focus(); }
     if (state.stage === 5) drawPreview();
@@ -1152,11 +1152,17 @@
     if (res.found) {
       const saved = withConsent(NL.persist.applyStages(NL.sampleState(), res.stages, merge));
       const r = await modal('Welcome back', '<p>Pick up where you left off in <b>' + esc(saved.meta.name) + '</b>, issue ' + esc(saved.meta.issue) + '?</p>'
+        + '<p class="small" style="margin-top:8px"><b>Start fresh</b> erases all data saved on this device for this account: your draft, library, ideas, lists and saved API keys. It cannot be undone.</p>'
         + (res.broken.length ? '<p class="small" style="margin-top:8px">Stage ' + res.broken.join(', ') + ' could not be read and will use the sample instead.</p>' : ''),
-        [{ id: 'fresh', label: 'Start fresh' }, { id: 'restore', label: 'Continue', primary: true }]);
-      let fresh = r.id === 'fresh';
-      if (fresh) { try { await NL.library.save(saved, 'Draft before starting fresh'); toast('Your earlier draft is in the library'); } catch (e) { fresh = false; toast('Kept your draft open, because it could not be saved to the library.', true); } }
-      if (fresh) { const n = NL.sampleState(); n.ai = saved.ai; n.kit = saved.kit; n.suppress = saved.suppress; state = n; } else { const at = location.hash ? state.stage : saved.stage; state = saved; state.stage = at || 1; }
+        [{ id: 'fresh', label: 'Start fresh (erase local data)' }, { id: 'restore', label: 'Continue', primary: true }]);
+      if (r.id === 'fresh') {
+        try {
+          await NL.vault.wipeUserData();
+          ['cnc-models-v1', 'cnc-theme', 'cnc-prefs'].forEach(k => { try { localStorage.removeItem(k); } catch (e) { /* storage off */ } });
+          try { Object.keys(localStorage).filter(k => k.startsWith('cnc-') && k !== 'cnc-last-email').forEach(k => localStorage.removeItem(k)); } catch (e) { /* storage off */ }
+          state = blankState(); toast('All local data erased. Starting with a blank newsletter.');
+        } catch (e) { toast('Could not erase local data, so your draft was kept: ' + e.message, true); const at = location.hash ? state.stage : saved.stage; state = saved; state.stage = at || 1; }
+      } else { const at = location.hash ? state.stage : saved.stage; state = saved; state.stage = at || 1; }
     }
     /* Keys saved by older versions move into the encrypted key store. A provider that is not an API-key route
        (copy and paste, Chrome's built-in model, the old built-in Claude) is cleared, so a model must be picked again. */

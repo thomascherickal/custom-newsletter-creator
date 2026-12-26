@@ -603,3 +603,27 @@ body::after { content: ''; position: fixed; inset: -12vmax; z-index: -1; pointer
   .stage-head h1::before { content: ''; display: block; width: 56px; height: 5px; margin-bottom: 10px; border-radius: 99px; background: linear-gradient(90deg, var(--cyan), var(--mag), var(--gold)); }
 }
 @media (prefers-reduced-transparency: reduce) { body::after { display: none; } }
+
+/* ---------- 90% transparent panes with gradient borders ----------
+   --glass is 0.1 (themes.css). Header, footer, dialogs and toasts stay more solid, because text scrolls under them. */
+@supports (background: color-mix(in srgb, red 50%, transparent)) {
+  @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    @media not (prefers-reduced-transparency: reduce) {
+      [data-look] {
+        --glass-strong: color-mix(in srgb, var(--panel) 78%, transparent);
+        --glass-soft: color-mix(in srgb, var(--panel2) 10%, transparent);
+        --glass-field: color-mix(in srgb, var(--panel) 10%, transparent);
+        --frost: blur(26px) saturate(var(--sat, 1.5));
+      }
+      :is(.pal, .lay, .meth, .seg) { background: var(--glass-soft); }
+      :root[data-look=light], :root[data-look=playful], :root[data-look=professional] { --sheen: linear-gradient(135deg, color-mix(in srgb, #ffffff 10%, transparent), transparent 55%); }
+      select option { background: var(--panel); }
+    }
+  }
+  :is(.card:not(.controls), .auth-card, .inbox) { position: relative; }
+  :is(.card, .auth-card, .inbox)::after { content: ''; position: absolute; inset: -1px; border-radius: inherit; padding: 1.5px; pointer-events: none;
+    background: linear-gradient(135deg, var(--cyan), color-mix(in srgb, #ffffff 70%, transparent) 30%, transparent 55%, var(--mag) 80%, var(--gold));
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
+    mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); opacity: .75; }
+  .card.controls::after { content: none; }
+}

@@ -1,7 +1,7 @@
 /* Custom Newsletter Creator - service worker.
    App shell is cached so the app opens and works offline. API calls (Kit, AI, Openverse)
    always go to the network and are never cached. */
-const CACHE = 'cnc-v14';
+const CACHE = 'cnc-v15';
 const SHELL = [
   './', './index.html', './manifest.webmanifest', './css/themes.css', './css/app.css',
   './js/data.js', './js/catalog.js', './js/render.js', './js/integrations.js', './js/appearance.js', './js/themestrip.js', './js/lists.js', './js/sponsors.js', './js/vault.js', './js/legacy.js', './js/persistence.js', './js/auth.js', './js/library.js', './js/quality.js', './js/planner.js', './js/account.js', './js/palette.js', './js/app.js',

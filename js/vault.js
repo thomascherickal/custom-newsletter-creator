@@ -165,6 +165,8 @@ NL.vault = (function () {
     catch (x) { const e = new Error('The saved file ' + name + ' is damaged.'); e.damaged = true; throw e; }
   }
   const removeFile = name => files.remove(pathOf(name));
+  /* Erases everything this user has stored (drafts, library, ideas, keys, lists). The sign-in itself stays. */
+  async function wipeUserData() { const s = need(), pre = 'users/' + s.id + '/'; for (const p of await files.list(pre)) if (p !== accountPath(s.id)) await files.remove(p); }
 
   /* For files that leave the app. The PIN-wrapped key travels with them so another device can open them. */
   async function seal(value) {
@@ -182,7 +184,7 @@ NL.vault = (function () {
 
   return {
     create, signIn, resetPin, changePin, removeUser, hasUsers, weakPin, randomPin,
-    readJSON, writeJSON, removeFile, seal, unseal, isSealed, files,
+    readJSON, writeJSON, removeFile, wipeUserData, seal, unseal, isSealed, files,
     get user() { return session ? { id: session.id, email: session.email } : null; }
   };
 })();

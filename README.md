@@ -62,14 +62,14 @@ npm test
 | Route | What it does | Needs |
 |---|---|---|
 | Kit | `POST /v4/subscribers` for each reader, then `POST /v4/broadcasts` as a draft or scheduled send | A Kit V4 API key (Settings > Developer > V4 Keys). Kit's API allows browser requests, so no server is needed |
-| AI providers | Draft topics, draft the whole issue, suggest subject lines, polish the intro | Free: Chrome's built-in AI, Ollama, LM Studio, or copy-and-paste with any chat tool. Optional and possibly billed by the provider: Anthropic, OpenAI, OpenRouter, Gemini or any OpenAI-compatible endpoint |
+| AI (API keys only) | Draft topics, draft the whole issue, suggest subject lines, polish the intro | Your own API key per provider: OpenRouter (live list of 490+ models, grouped by vendor), OpenAI, Anthropic, Gemini, Mistral, Groq, xAI, DeepSeek, Together, Ollama, LM Studio or a custom endpoint. Providers may bill your own account |
 | AI agent hand-off | A Markdown brief with subject, recipients, HTML and plain text, asking the agent to confirm before sending | An agent with an email connector (Claude, ChatGPT, Gemini and others) |
 | Webhook | POSTs the issue as JSON to Zapier, Make, n8n or your server | An endpoint that accepts browser requests (CORS) |
 | Export | HTML, Markdown, plain text and a project file | Nothing |
 
 Cloud AI providers connect with your own API key only. The app never uses the allowance of an AI subscription, such as a Claude plan.
 
-API keys stay in the browser. They are saved only if you tick "Remember the key on this device", encrypted with your PIN, and are never written into project files, stage files or backups.
+API keys stay on this device, in your encrypted vault (opened with your PIN). They are never written into project files, stage files, backups, exports or webhooks. The Kit (formerly ConvertKit) V4 key has its own section.
 
 ## Files
 

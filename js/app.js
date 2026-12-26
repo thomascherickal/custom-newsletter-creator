@@ -425,7 +425,7 @@
       + '<label class="check"><input type="checkbox" id="editToggle"' + (prefs.edit ? ' checked' : '') + '><span>Edit text in the preview</span></label><span class="spacer"></span>'
       + '<span class="small muted">' + NL.wordCount(state) + ' words, about ' + Math.max(1, Math.round(NL.wordCount(state) / 230)) + ' min read</span><button class="btn sm" data-act="fullPreview">Open full size</button></div>'
       + '<div class="inbox" aria-label="Inbox preview"><div class="av">' + esc((state.meta.fromName || state.meta.name || 'N').charAt(0).toUpperCase()) + '</div><div class="fr">' + esc(state.meta.fromName || state.meta.name) + '</div><div class="sj">' + esc(state.meta.subject || 'Add a subject line in stage 6') + '</div><div class="ph">' + esc(state.meta.preheader || 'Add a preheader in stage 6') + '</div></div>'
-      + '<div class="bed' + (prefs.device === 'mobile' ? ' mobile' : '') + '" id="bed"><iframe id="pv" title="Newsletter preview"></iframe></div>'
+      + '<div class="bed' + (prefs.device === 'mobile' ? ' mobile' : '') + '" id="bed"><iframe id="pv" title="Newsletter preview" sandbox="allow-same-origin"></iframe></div>'
       + '<p class="small muted" style="margin-top:8px">' + (prefs.edit ? 'Edit mode shows formatting marks such as ** and - so they survive. Links are disabled in the preview.' : 'Links are disabled in the preview.') + '</p></div>'
       + '<aside class="card controls" aria-label="Design controls"><h3>Palette</h3><div class="dots">'
       + NL.palettes.map(p => '<button class="dot" data-act="setPalette" data-id="' + p.id + '" aria-pressed="' + (state.theme.palette === p.id) + '" title="' + esc(p.name) + '" aria-label="' + esc(p.name) + '" style="background:linear-gradient(135deg,' + p.light.accent + ' 50%,' + p.dark.bg + ' 50%)"></button>').join('')
@@ -965,7 +965,7 @@
     nextIssue: async () => {
       const c = await modal('Start the next issue?', '<p>Keeps your topics, section titles, design, list and settings. Clears section text, links, images, subject and editor\'s note, and moves to issue ' + (Number(state.meta.issue || 0) + 1) + '.</p>', [{ id: 'cancel', label: 'Cancel' }, { id: 'ok', label: 'Start next issue', primary: true }]);
       if (c.id !== 'ok') return;
-      state.meta.issue = Number(state.meta.issue || 0) + 1; state.meta.date = new Date().toISOString().slice(0, 10);
+      state.meta.issue = Number(state.meta.issue || 0) + 1; state.meta.date = NL.localDate();
       state.meta.subject = ''; state.meta.preheader = ''; state.meta.intro = ''; state.hero = null; state.previewed = false;
       state.topics.forEach(t => { t.image = null; t.subs.forEach(s => { s.body = ''; s.link = ''; s.linkLabel = ''; s.image = null; s.include = true; }); });
       go(2);

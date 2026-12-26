@@ -11,7 +11,7 @@ Every phase is free to build, host and run. Nothing here needs a paid plan, a se
 | 5. Library | Keep many issues and newsletters. Opening, resetting or starting fresh always keeps the current draft | `js/library.js` | Done |
 | 6. Ideas inbox | Keep links and thoughts, then turn them into sections. Phones can share pages straight in | `js/library.js`, `manifest.webmanifest` | Done |
 | 7. Issue score | A 100-point check of subject, preheader, reading ease, length, links and colour contrast, with no AI | `js/quality.js` | Done |
-| 8. Free drafting | Chrome's built-in AI, subject ideas without AI, and a cost label on every AI provider | `js/integrations.js`, `js/quality.js` | Done |
+| 8. Free drafting | Subject ideas without AI, and AI through your own API key only (no subscription use) | `js/integrations.js`, `js/quality.js` | Done |
 | 9. Issue planner | Upcoming dates from the frequency, with sponsors, and a calendar file | `js/planner.js` | Done |
 | 10. Backup and proof | One encrypted backup file, bundled fonts, safer offline cache, automated tests and a zero-cost guard | `js/account.js`, `sw.js`, `test/`, `.github/workflows/test.yml` | Done |
 
@@ -19,7 +19,7 @@ Every phase is free to build, host and run. Nothing here needs a paid plan, a se
 
 - **Hosting:** plain files. GitHub Pages, Cloudflare Pages and Netlify all have free plans that can serve them.
 - **Automation:** the one workflow uses a standard GitHub runner, which is free for public repositories. If the repository becomes private again, runs count against the account's free monthly minutes.
-- **AI:** manual copy and paste, Chrome's built-in AI, Ollama and LM Studio cost nothing. Cloud providers are optional and marked "may bill your own account".
+- **AI:** API keys only. Ollama and LM Studio cost nothing; cloud providers are optional and bill your own account.
 - **Kit:** optional. Export, email app and AI hand-off work without it.
 - **Guard:** `test/free.test.mjs` fails if a workflow uses a paid runner or a secret, or if the app starts loading payment code.
 
@@ -28,3 +28,7 @@ Every phase is free to build, host and run. Nothing here needs a paid plan, a se
 - A drag handle for reordering sections
 - A/B subject lines through Kit
 - Reading RSS feeds, which needs a small free proxy because most feeds block browser requests
+
+## December 2026 Round
+
+500 topics in 25 categories with a grouped, searchable picker; Professional as the default theme; vivid glass gradients in all six themes with contrast tests; phone and tablet layout; API-key-only AI with the live OpenRouter model list and a Kit key section; and a full review (`docs/review-2026-12.md`) with fixes.

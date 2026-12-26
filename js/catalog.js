@@ -273,7 +273,7 @@ NL.sampleSocial = function () {
 /* Two clearly fictional sample sponsors so the sponsor stage opens mid-use */
 NL.sampleSponsors = function () {
   const d0 = new Date(), d1 = new Date(Date.now() + 864e5);
-  const iso = d => d.toISOString().slice(0, 10);
+  const iso = d => NL.localDate(d);
   return [
     { id: NL.uid(), name: 'Northwind Notes', tagline: 'Meeting notes that write themselves', logo: null, productName: 'Northwind Notes for Teams',
       productImage: null, content: 'Northwind Notes records your calls, writes a clean summary and turns action items into tasks in the tools you already use. Teams save the half hour after every meeting.',

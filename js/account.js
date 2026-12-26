@@ -33,7 +33,7 @@ NL.ext.push(function (ctx) {
   /* Used when opening a file that needs another PIN or the old password. */
   ctx.askSecret = async msg => { const r = await ctx.modal('Unlock this file', '<p>' + esc(msg) + '</p><label class="field" style="margin-top:12px"><span>PIN or password</span><input type="password" name="v" autocomplete="off"></label>', [{ id: 'cancel', label: 'Cancel' }, { id: 'ok', label: 'Open', primary: true }]); return r.id === 'ok' ? r.el._values.v : null; };
 
-  A.dlBackup = async () => { try { await ctx.download(NL.slug(ctx.state.meta.name) + '-backup-' + new Date().toISOString().slice(0, 10) + '.json', 'application/json', await NL.backup.make(ctx.state)); } catch (e) { ctx.toast(e.message, true); } };
+  A.dlBackup = async () => { try { await ctx.download(NL.slug(ctx.state.meta.name) + '-backup-' + NL.localDate() + '.json', 'application/json', await NL.backup.make(ctx.state)); } catch (e) { ctx.toast(e.message, true); } };
 
   async function changePin() {
     const r = await ctx.modal('Change PIN', pin('now', 'Current PIN', 'current-password') + pin('next', 'New 8-digit PIN', 'new-password') + pin('again', 'Repeat the new PIN', 'new-password') + '<p class="small muted">You also get a new secret reset PIN. The old one stops working.</p>', [{ id: 'cancel', label: 'Cancel' }, { id: 'ok', label: 'Change PIN', primary: true }]);

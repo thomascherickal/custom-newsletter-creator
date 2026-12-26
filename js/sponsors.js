@@ -21,7 +21,7 @@ NL.ext.push(function (ctx) {
   const addDays = (s, n) => { const d = new Date(s + 'T00:00:00'); d.setDate(d.getDate() + n); return iso(d); };
   const dayName = s => new Date(s + 'T00:00:00').toLocaleDateString(undefined, { weekday: 'short' });
   const dayNum = s => new Date(s + 'T00:00:00').toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
-  const who = date => (ctx.state.sponsors || []).find(s => (s.dates || []).includes(date));
+  const who = date => ctx.state.sponsors.find(s => (s.dates || []).includes(date));
 
   function book(sp, date) {
     const other = who(date);

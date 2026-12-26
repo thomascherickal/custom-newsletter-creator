@@ -28,7 +28,7 @@ NL.quality = (function () {
     add(pre.length >= 30 && pre.toLowerCase() !== subj.toLowerCase(), 10, 'Preheader adds something new', 'Give the preheader 30 or more characters that the subject does not already say.');
     const ease = readingEase(text);
     add(ease === null || ease >= 45, 15, ease === null ? 'Too little text to judge reading ease yet' : 'Reading ease ' + ease + ' of 100', 'Reading ease is ' + ease + ' of 100. Shorter sentences and plainer words would help.');
-    const long = [].concat(...inc.map(x => x.subs)).filter(s => plain(s.body).split(/\n\s*\n/).some(p => !/^\s*-/m.test(p) && words(p).length > 90));
+    const long = [].concat(...inc.map(x => x.subs)).filter(s => String(s.body || '').split(/\n\s*\n/).some(p => !/^\s*[-*]\s/m.test(p) && words(p).length > 90));
     add(!long.length, 10, 'Paragraphs are short', 'Split the long paragraph in "' + (long[0] || {}).title + '".');
     const n = words(text).length;
     add(n >= 100 && n <= 1200, 10, n + ' words, a comfortable read', n < 100 ? 'Only ' + n + ' words so far. Most issues need 100 or more.' : n + ' words is long. Consider moving a section to the next issue.');

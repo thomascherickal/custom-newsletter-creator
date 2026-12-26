@@ -129,7 +129,7 @@ NL.ext.push(function (ctx) {
     if (!rows.length) { ctx.toast('Paste at least one address.'); return; }
     const g = L.analyze(rows, st);
     const hasConsentCol = rows.some(r => r.consent);
-    const list = (arr, f) => arr.length ? '<details><summary class="small">' + arr.length + ' shown</summary><p class="small muted" style="overflow-wrap:anywhere">' + arr.slice(0, 40).map(f || (r => esc(r.email || r.raw))).join(', ') + (arr.length > 40 ? ' ...' : '') + '</p></details>' : '';
+    const list = (arr, f) => '<details><summary class="small">' + arr.length + ' shown</summary><p class="small muted" style="overflow-wrap:anywhere">' + arr.slice(0, 40).map(f || (r => esc(r.email))).join(', ') + (arr.length > 40 ? ' ...' : '') + '</p></details>';
     const stat = (cls, n, label) => '<div class="' + cls + '"><b>' + n + '</b>' + esc(label) + '</div>';
     const html = '<p class="small muted">' + rows.length + ' rows read from ' + esc(origin) + '. Nothing is added until you confirm.' + (hasConsentCol ? ' A permission column was found and is used for each row.' : '') + '</p>'
       + '<div class="grid-stats">' + stat('ok', g.ok.length, 'ready') + stat('wait', g.typo.length, 'likely typos') + stat('wait', g.role.length, 'role addresses') + stat('no', g.disposable.length, 'disposable')
@@ -208,7 +208,7 @@ NL.ext.push(function (ctx) {
         if (r.id !== 'ok') { ctx.renderStage(); return; }
         s.source = r.el._values.src || s.source; s.consentDate = today();
       }
-      s.consent = v; if (v !== 'confirmed') s.consentDate = s.consentDate && v === 'confirmed' ? s.consentDate : '';
+      s.consent = v; if (v !== 'confirmed') s.consentDate = '';
       ctx.save(); ctx.renderStage();
     }
   });

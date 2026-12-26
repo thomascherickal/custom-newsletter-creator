@@ -50,7 +50,7 @@ test('colour maths accepts short and malformed hex', () => {
   assert.equal(NL.colorMix('#000', '#fff', 0.5), '#808080');
   assert.equal(NL.colorMix('zzzzzz', '#ffffff', 0), '#000000');
   assert.equal(NL.saturate('zzzzzz', 1), '#000000');
-  assert.equal(NL.appTheme('missing').id, 'professional');
+  assert.equal(NL.appTheme('missing').id, 'dark');
 });
 
 test('own colours default the background per scheme, and a mid grey keeps white text readable', () => {

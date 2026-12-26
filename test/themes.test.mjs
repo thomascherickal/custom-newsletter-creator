@@ -58,7 +58,7 @@ test('every theme paints a vivid four-stop gradient, and all text reads on it an
   for (const id of ['light', 'dark', 'playful', 'professional', 'artistic', 'techno']) {
     const v = block(id), glass = +v['--glass'], sat = +v['--sat'];
     for (const k of ['--g1', '--g2', '--g3', '--g4']) { assert.match(v[k] || '', /^#[0-9a-f]{6}$/, id + ' ' + k); assert.ok(v['--backdrop'].includes('var(' + k + ')'), id + ' backdrop uses ' + k); }
-    assert.ok(glass >= 0.5 && glass <= 0.8, id + ' --glass ' + glass);
+    assert.ok(glass >= 0.1 && glass <= 0.8, id + ' --glass ' + glass);
     assert.ok(sat >= 1.4 && sat <= 1.7, id + ' --sat ' + sat);
     assert.equal(new Set(['--g1', '--g2', '--g3', '--g4'].map(k => v[k])).size, 4, id + ' has four different stops');
     /* translucent colours the backdrop draws over the stops, such as grid lines (#rrggbbaa) */

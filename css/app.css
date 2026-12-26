@@ -526,3 +526,23 @@ main { padding-bottom: calc(120px + env(safe-area-inset-bottom)); }
 @media (max-width: 1080px), (pointer: coarse) {
   :is(input, select, textarea):not([type=checkbox], [type=radio], [type=range], [type=color]) { font-size: 16px; }
 }
+
+/* API keys panel, Kit key card and the OpenRouter model list (lane B) */
+.keys { display: grid; gap: 10px; margin-top: 12px; }
+.keycard:not(.card) { padding: 12px; border: 1px solid var(--line); border-radius: var(--rb); background: var(--panel2); }
+.keyhead { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin: 6px 0; }
+.keyhead h3 { margin: 0; font-size: 15px; }
+.keyrow { display: flex; gap: 8px; align-items: center; margin: 8px 0; }
+.keyrow input { flex: 1 1 auto; min-width: 0; }
+.keymsg:empty { display: none; }
+.keymsg.bad { color: var(--bad); }
+.airoute { margin: 10px 0; overflow-wrap: anywhere; }
+.models { max-height: 46vh; overflow-y: auto; margin-top: 8px; border: 1px solid var(--line); border-radius: var(--rb); padding: 6px; }
+.mgroup h3 { margin: 10px 6px 4px; font-size: 13px; color: var(--mute); }
+.model { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; width: 100%; text-align: left; padding: 8px 10px; margin: 2px 0; border: 1px solid transparent; border-radius: var(--rb); background: transparent; color: inherit; cursor: pointer; font: inherit; }
+.model:hover, .model:focus-visible { border-color: var(--edge); }
+.model[aria-pressed=true] { border-color: var(--cyan); background: color-mix(in srgb, var(--cyan) 12%, transparent); }
+.model .mname { flex: 1 1 220px; display: grid; overflow-wrap: anywhere; }
+.model small { color: var(--mute); }
+.ownmodel { margin-top: 12px; }
+.ownmodel summary { cursor: pointer; font-weight: 600; }

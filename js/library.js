@@ -8,7 +8,7 @@ NL.library = (function () {
   /* The issue is written before the index, so the index never points at a missing issue. */
   async function save(state, note, id) {
     const m = state.meta, entry = { id: id || Date.now().toString(36) + NL.uid(), name: m.name, issue: m.issue, subject: m.subject || '', note: note || '', words: NL.wordCount(state), savedAt: new Date().toISOString() };
-    await V().writeJSON(fileOf(entry.id), NL.persist.withoutKeys(state));
+    await V().writeJSON(fileOf(entry.id), NL.keys.scrub(NL.persist.withoutKeys(state)));
     await V().writeJSON('library.json', [entry].concat((await list()).filter(x => x.id !== entry.id)));
     return entry;
   }
@@ -36,14 +36,15 @@ NL.ext.push(function (ctx) {
   const box = () => document.querySelector('.scrim .modal');
   const fail = e => ctx.toast(e.message, true);
 
-  /* Puts another issue on the desk. AI and Kit settings stay as they are, and so does the do-not-email
-     list: an older issue must never bring back someone who has since unsubscribed. */
+  /* Puts another issue on the desk. AI settings stay as they are, and so does the do-not-email
+     list: an older issue must never bring back someone who has since unsubscribed. API keys live only in the
+     encrypted key store, so any key field in an opened file is dropped. */
   ctx.replaceState = function (next) {
     const cur = ctx.state;
     next.suppress = Array.from(new Set((next.suppress || []).concat(cur.suppress || [])));
     const stop = new Set(next.suppress);
     if (next.subscribers) next.subscribers = next.subscribers.filter(x => !stop.has(String(x.email).toLowerCase()));
-    next.ai = cur.ai; next.kit = Object.assign({}, next.kit, { apiKey: cur.kit.apiKey, remember: cur.kit.remember });
+    next.ai = cur.ai; next.kit = Object.assign({}, next.kit); NL.keys.scrub(next);
     ctx.state = ctx.merge(NL.sampleState(), next);
     ctx.go(ctx.state.stage || 1);
   };

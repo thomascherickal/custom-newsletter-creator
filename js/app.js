@@ -15,7 +15,7 @@
     { n: 3, t: 'Layout, sending and list', s: 'Structure, channel and readers' },
     { n: 4, t: 'Sponsor', s: 'One sponsor per day' },
     { n: 5, t: 'Live preview', s: 'Adjust and edit in the window' },
-    { n: 6, t: 'Finalize and ship', s: 'Kit, your AI tool or export' }
+    { n: 6, t: 'Finalize and ship', s: 'Kit, AI automation or export' }
   ];
   const LAST = STAGES.length;
 
@@ -51,8 +51,8 @@
   }
   function restore(j) {
     restoring = true;
-    const keep = { stage: state.stage, ka: state.kit.apiKey, aa: state.ai.apiKey };
-    state = JSON.parse(j); state.stage = keep.stage; state.kit.apiKey = keep.ka; state.ai.apiKey = keep.aa;
+    const stage = state.stage;
+    state = JSON.parse(j); state.stage = stage;
     renderStage(); save(); restoring = false; syncUndo();
   }
   function undo() { if (undoStack.length < 2) return; redoStack.push(undoStack.pop()); restore(undoStack[undoStack.length - 1]); toast('Undone'); }
@@ -517,27 +517,25 @@
   }
   function s5() {
     const m = state.meta, cur = tab5 || state.delivery.method;
-    const prov = NL.aiProviders.find(p => p.id === state.ai.provider) || NL.aiProviders[0];
-    const tabs = [['kit', 'Kit'], ['ai', 'AI tool'], ['webhook', 'Webhook'], ['export', 'Export'], ['mailapp', 'Email app']];
+    const tabs = [['kit', 'Kit'], ['ai', 'AI automation'], ['webhook', 'Webhook'], ['export', 'Export'], ['mailapp', 'Email app']];
     let panel = '';
     if (cur === 'kit') {
-      panel = '<p class="small muted" style="margin-bottom:12px">Uses the Kit v4 API straight from this browser. Create a key in Kit under Settings, Developer, V4 Keys. Leave the send time empty to create a draft you can review in Kit.</p>'
-        + '<div class="fields"><label class="field"><span>Kit v4 API key</span><input type="password" autocomplete="off" data-bind="kit.apiKey" value="' + esc(state.kit.apiKey) + '" placeholder="kit_..."></label>'
-        + '<label class="field"><span>Email template ID (optional)</span><input type="text" data-bind="kit.templateId" value="' + esc(state.kit.templateId) + '"></label>'
+      panel = '<p class="small muted" style="margin-bottom:12px">Uses the Kit v4 API straight from this browser, with the key from the Kit API key section' + (NL.keys.has('kit') ? '' : ', which is not set yet') + '. Leave the send time empty to create a draft you can review in Kit.</p>'
+        + '<div class="fields"><label class="field"><span>Email template ID (optional)</span><input type="text" data-bind="kit.templateId" value="' + esc(state.kit.templateId) + '"></label>'
         + '<label class="field"><span>Only send to tag IDs (optional, comma separated)</span><input type="text" data-bind="kit.tagIds" value="' + esc(state.kit.tagIds) + '"></label>'
         + '<label class="field"><span>Schedule send (empty means draft)</span><input type="datetime-local" data-bind="kit.sendAt" value="' + esc(state.kit.sendAt) + '"></label></div>'
-        + '<label class="check"><input type="checkbox" data-bind="kit.remember" data-type="bool"' + (state.kit.remember ? ' checked' : '') + '><span class="small">Remember the key on this device</span></label><br>'
         + '<label class="check"><input type="checkbox" data-bind="kit.isPublic" data-type="bool"' + (state.kit.isPublic ? ' checked' : '') + '><span class="small">Also publish to my Kit Creator Profile feed</span></label><br>'
         + '<label class="check"><input type="checkbox" data-bind="kit.liquid" data-type="bool"' + (state.kit.liquid ? ' checked' : '') + '><span class="small">Use Kit\'s own unsubscribe link and address tags</span></label>'
-        + '<div class="row" style="margin-top:12px"><button class="btn sm" data-act="kitTest">Test connection</button><button class="btn sm" data-act="kitTags">Load my tags</button></div>'
+        + '<div class="row" style="margin-top:12px"><button class="btn sm" data-act="kitTags">Load my tags</button></div>'
         + (kitTags.length ? '<div class="chips" style="margin-top:10px">' + kitTags.map(t => '<button class="chip" data-act="toggleTag" data-id="' + esc(t.id) + '" aria-pressed="' + String(state.kit.tagIds).split(/[\s,]+/).includes(String(t.id)) + '">' + esc(t.name) + '</button>').join('') + '</div><p class="small muted">Selected tags limit who gets the broadcast. None selected means everyone.</p>' : '')
         + '<div class="row" style="margin-top:12px"><button class="btn" data-act="kitImport"' + (NL.lists.sendable(state).length ? '' : ' disabled') + '>Add ' + NL.lists.sendable(state).length + ' confirmed subscribers to Kit</button><button class="btn pri" data-act="kitBroadcast">' + (state.kit.sendAt ? 'Schedule broadcast' : 'Create broadcast draft') + '</button></div>'
         + '<div class="row" style="margin-top:8px"><button class="btn sm ghost" data-act="kitCurl" data-k="sub">Copy cURL: add subscriber</button><button class="btn sm ghost" data-act="kitCurl" data-k="bc">Copy cURL: create broadcast</button></div>'
         + (kitLog.length ? '<pre class="log" aria-live="polite">' + esc(kitLog.join('\n')) + '</pre>' : '');
     } else if (cur === 'ai') {
-      panel = '<p class="small muted" style="margin-bottom:12px">Current AI: <b>' + esc(prov.name) + '</b>' + (state.ai.model ? ' (' + esc(state.ai.model) + ')' : '') + '. <a href="#" data-act="openAi">Change AI settings</a></p>'
-        + '<div class="row"><button class="btn mag" data-act="aiPolish">Polish intro, subject and preheader</button><button class="btn pri" data-act="copyBrief">Copy agent hand-off brief</button><button class="btn" data-act="dlBrief">Download brief (.md)</button></div>'
-        + '<p class="small muted" style="margin-top:10px">The brief holds the subject, recipients, HTML and plain text, and asks your agent to confirm before it sends. Paste it into Claude, ChatGPT, Gemini or a local agent that has an email connector.</p>';
+      panel = '<p class="small" style="margin-bottom:12px">Model: ' + routeLine() + '<br><a href="#" data-act="openAi">Change model</a> &middot; <a href="#" data-act="openKeys">API keys</a></p>'
+        + '<div class="row"><button class="btn mag" data-act="aiPolish">Polish intro, subject and preheader</button></div>'
+        + '<h3 style="margin:14px 0 6px">Hand-off file for your own automation</h3><p class="small muted" style="margin-bottom:10px">For an automation or agent that you run with your own API key, such as an n8n workflow or your own script. It holds the subject, the readers with confirmed permission, the HTML and the plain text. It never contains your API keys.</p>'
+        + '<div class="row"><button class="btn pri" data-act="dlHandoff">Download hand-off (.json)</button><button class="btn" data-act="dlBrief">Download hand-off (.md)</button><button class="btn" data-act="copyHandoff">Copy JSON</button></div>';
     } else if (cur === 'webhook') {
       panel = '<label class="field"><span>Webhook URL (Zapier, Make, n8n, your server)</span><input type="url" data-bind="webhook.url" value="' + esc(state.webhook.url) + '" placeholder="https://hooks.example.com/..."></label>'
         + '<div class="row"><button class="btn pri" data-act="sendHook">POST issue to webhook</button><button class="btn" data-act="copyPayload">Copy JSON payload</button></div>'
@@ -564,7 +562,7 @@
       + '<h3 style="margin:8px 0">Footer links</h3><div class="stack" style="gap:8px">' + state.social.map((x, i) => '<div class="row"><input type="text" aria-label="Link label" placeholder="Label, for example LinkedIn" data-bind="social.' + i + '.label" value="' + esc(x.label) + '" style="flex:1 1 140px"><input type="url" aria-label="Link URL" placeholder="https://" data-bind="social.' + i + '.url" value="' + esc(x.url) + '" style="flex:2 1 200px"><button class="btn sm icon" data-act="moveSocial" data-i="' + i + '" data-d="-1" aria-label="Move up"' + (i ? '' : ' disabled') + '>&uarr;</button><button class="btn sm icon ghost" data-act="removeSocial" data-i="' + i + '" aria-label="Remove link">&times;</button></div>').join('')
       + '</div><div class="row" style="margin-top:8px"><select id="platformPick" aria-label="Social platform" style="width:auto;flex:1 1 160px">' + NL.socialPlatforms.map((p, k) => '<option value="' + k + '">' + esc(p.name) + '</option>').join('') + '</select><button class="btn sm" data-act="addPlatform">Add platform</button><button class="btn sm ghost" data-act="addSocial">Add custom link</button></div>'
       + '<p class="small muted" style="margin-top:6px">' + state.social.length + ' footer links. Choose a platform, then finish its address.</p></section></div>'
-      + '<div class="stack"><section class="card"><h2>Ship it</h2><p class="hint">Pick a route. Your stage 3 choice is opened first.</p><div class="tabs" role="tablist">'
+      + '<div class="stack">' + keyCard('kit', 'card keycard', 'kitKeyCard') + '<section class="card"><h2>Ship it</h2><p class="hint">Pick a route. Your stage 3 choice is opened first.</p><div class="tabs" role="tablist">'
       + tabs.map(t => '<button role="tab" data-act="tab5" data-v="' + t[0] + '" aria-selected="' + (cur === t[0]) + '">' + t[1] + '</button>').join('') + '</div>' + panel + '</section>'
       + '<section class="card"><h2>Files</h2><p class="hint">Keep a copy, or take the issue to any other tool.</p>' + exportButtons() + '</section>'
       + '<section class="card"><h2>After sending</h2><p class="hint">Log the issue, then start the next one with the same topics and design.</p><div class="row"><button class="btn pri" data-act="markShipped">Mark issue ' + esc(m.issue) + ' as shipped</button><button class="btn" data-act="nextIssue">Start next issue</button></div>'
@@ -576,50 +574,177 @@
   }
   const finalHtml = () => NL.render(state, { editable: false });
 
-  /* ---------------- AI helpers ---------------- */
-  NL.ai.manualHandler = function (prompt) {
-    return new Promise((resolve, reject) => {
-      modal('Use any AI tool', '<p class="small muted">1. Copy this prompt into ChatGPT, Claude, Gemini, Copilot or any chat tool. 2. Paste the full reply below.</p>'
-        + '<label class="field"><span>Prompt</span><textarea readonly rows="8" id="mPrompt">' + esc(prompt) + '</textarea></label><button class="btn sm" data-copyprompt>Copy prompt</button>'
-        + '<label class="field" style="margin-top:12px"><span>AI reply</span><textarea name="reply" rows="8" placeholder="Paste the reply here"></textarea></label>',
-        [{ id: 'cancel', label: 'Cancel' }, { id: 'ok', label: 'Use this reply', primary: true }]).then(r => {
-        if (r.id === 'ok' && r.el._values.reply.trim()) resolve(r.el._values.reply); else reject(new Error('cancelled'));
-      });
-      setTimeout(() => { const b = document.querySelector('[data-copyprompt]'); if (b) b.addEventListener('click', () => copy(prompt, 'Prompt')); }, 0);
-    });
-  };
+  /* ---------------- AI helpers: API keys only ---------------- */
+  /* Every AI action resolves a route first. No model or no key means nothing is called. */
   async function runAI(prompt, btn) {
+    let r;
+    try { r = await NL.ai.route(state.ai); } catch (e) { toast(e.message, true); return null; }
+    if (!r.ok) {
+      toast(r.reason, true);
+      if (!document.querySelector('.scrim')) { if (r.need) openKeysPanel(); else openAiSettings(); }
+      return null;
+    }
     const old = btn ? btn.textContent : '';
     if (btn) { btn.disabled = true; btn.textContent = 'Working...'; }
-    try { return NL.ai.parseJSON(await NL.ai.complete(prompt, state.ai)); }
-    catch (e) { if (e.message !== 'cancelled') toast(e.message, true); return null; }
+    try { return NL.ai.parseJSON(await NL.ai.call(r, prompt)); }
+    catch (e) { toast(e.message, true); return null; }
     finally { if (btn && btn.isConnected) { btn.disabled = false; btn.textContent = old; } }
   }
   const cleanSub = s => ({ id: uid(), include: true, title: String(s.title || 'Section'), body: String(s.body || ''), link: /^https?:\/\//.test(s.link || '') ? s.link : '', linkLabel: String(s.linkLabel || ''), image: null });
-  async function openAiSettings() {
-    const opts = NL.aiProviders;
-    const a = state.ai, def = NL.aiProviders.find(p => p.id === a.provider) || {};
-    const r = await modal('AI settings', '<p class="small muted">Pick the AI you already use. Keys stay in this browser and go only to the provider you choose.</p>'
-      + '<label class="field"><span>Provider</span><select name="provider" id="aiProv">' + opts.map(p => '<option value="' + p.id + '"' + (p.id === a.provider ? ' selected' : '') + '>' + esc(p.name) + (p.cost === 'free' ? ' - free' : '') + '</option>').join('') + '</select></label><p class="small" id="aiCost" style="margin-bottom:12px">' + NL.aiCost[def.cost || 'billed'] + '</p>'
-      + '<div class="fields"><label class="field"><span>Base URL</span><input type="url" name="base" id="aiBase" value="' + esc(a.base || def.base || '') + '"></label><label class="field"><span>Model</span><input type="text" name="model" id="aiModel" value="' + esc(a.model || def.model || '') + '"></label></div>'
-      + '<label class="field"><span>API key</span><input type="password" name="apiKey" autocomplete="off" value="' + esc(a.apiKey || '') + '" placeholder="Not needed for local models or manual mode"></label>'
-      + '<label class="check"><input type="checkbox" name="remember"' + (a.remember ? ' checked' : '') + '><span class="small">Remember the key on this device</span></label>'
-      + '<p class="small muted" style="margin-top:10px">Local models: start Ollama with OLLAMA_ORIGINS set to allow this page, or turn on CORS in LM Studio\'s server settings.</p>',
-      [{ id: 'cancel', label: 'Cancel' }, { id: 'test', label: 'Save and test' }, { id: 'ok', label: 'Save', primary: true }]);
-    if (r.id !== 'ok' && r.id !== 'test') return;
-    const v = r.el._values;
-    Object.assign(state.ai, { provider: v.provider, base: v.base, model: v.model, apiKey: v.apiKey, remember: v.remember, chosen: true });
-    save(); renderStage(); toast('AI settings saved');
-    if (r.id === 'test') {
-      try { const t = await NL.ai.complete('Reply with the single word OK.', state.ai); toast('AI replied: ' + String(t).trim().slice(0, 60)); }
-      catch (e) { if (e.message !== 'cancelled') toast(e.message, true); }
-    }
+
+  /* The chosen model and where its requests go, for example "via OpenRouter" or "direct to OpenAI". */
+  function routeLine() {
+    const a = state.ai || {}, r = NL.ai.routeWith(a, NL.keys.all()), slot = a.provider !== 'auto' ? NL.keySlot(a.provider) : null;
+    const m = a.provider === 'auto' ? NL.models.find(a.model) : null;
+    const name = a.model ? (m ? m.name : a.model) + (slot ? ' (' + slot.name + ')' : '') : 'No model chosen';
+    return '<b>' + esc(name) + '</b> ' + (r.ok ? '<span class="badge ok">' + esc(r.label) + '</span>'
+      : '<span class="badge no">' + (a.model ? 'Add an API key' : 'Choose a model') + '</span> <span class="small">' + esc(r.reason) + '</span>');
   }
-  document.addEventListener('change', e => {
-    if (e.target.id !== 'aiProv') return;
-    const p = NL.aiProviders.find(x => x.id === e.target.value) || {};
-    $('#aiBase').value = p.base || ''; $('#aiModel').value = p.model || ''; $('#aiCost').textContent = NL.aiCost[p.cost || 'billed'];
+  const short = n => (n >= 1e6 ? Math.round(n / 1e5) / 10 + 'M' : Math.round(n / 1e3) + 'K');
+  const usd = v => '$' + (v > 0 && v < 0.01 ? Number(v.toPrecision(2)) : Math.round(v * 100) / 100);
+  function modelMeta(m) {
+    const price = NL.models.isFree(m) ? '' : (m.prompt == null || m.completion == null ? 'price varies' : usd(m.prompt) + ' in / ' + usd(m.completion) + ' out per million tokens');
+    return [m.context_length ? short(m.context_length) + ' context' : '', price].filter(Boolean).join(' \u00b7 ');
+  }
+  function modelRows(list) {
+    const groups = NL.models.group(list), on = id => state.ai.provider === 'auto' && state.ai.model === id;
+    if (!groups.length) return '<p class="small muted">No model matches. Try fewer letters.</p>';
+    return groups.map(g => '<div class="mgroup" data-vendor="' + esc(g.vendor) + '"><h3>' + esc(g.label) + ' <small>' + g.models.length + '</small></h3>'
+      + g.models.map(m => '<button type="button" class="model" data-model="' + esc(m.id) + '" aria-pressed="' + on(m.id) + '"><span class="mname"><b>' + esc(m.name) + '</b><small>' + esc(m.id) + '</small></span><small class="mmeta">' + esc(modelMeta(m)) + '</small>'
+        + (NL.models.isFree(m) ? '<span class="badge ok">Free</span>' : '') + '</button>').join('') + '</div>').join('');
+  }
+  const lastModal = () => { const all = $$('.scrim'); return all.length ? all[all.length - 1].querySelector('.modal') : null; };
+
+  async function openAiSettings() {
+    try { await NL.keys.load(); } catch (e) { toast(e.message, true); return; }
+    const a = state.ai, f = openAiSettings.filter = openAiSettings.filter || { q: '', free: false };
+    const p = modal('AI settings', '<p class="small muted">Pick a model. It runs only with your own API key, billed by the provider to your own account, never on a chat subscription or plan. <a href="#" id="aiKeysLink">Manage API keys</a></p>'
+      + '<p class="airoute" id="aiRoute" aria-live="polite">' + routeLine() + '</p>'
+      + '<div class="row"><input type="search" id="aiFind" aria-label="Search models" placeholder="Search models by name or vendor" style="flex:1 1 200px" value="' + esc(f.q) + '"><button class="btn sm" id="aiRefresh">Refresh list</button></div>'
+      + '<label class="check"><input type="checkbox" id="aiFree"' + (f.free ? ' checked' : '') + '><span class="small">Free models only (they still use your OpenRouter key)</span></label><br>'
+      + '<label class="check"><input type="checkbox" id="aiVia"' + (a.via === 'openrouter' ? ' checked' : '') + '><span class="small">Always go through OpenRouter, even when a direct key for that vendor is saved</span></label>'
+      + '<p class="small muted" id="aiListInfo" style="margin-top:8px">Loading the model list...</p><div class="models" id="aiModels"></div>'
+      + '<details class="ownmodel"' + (a.provider !== 'auto' ? ' open' : '') + '><summary>Use a model from one of your keys</summary><p class="small muted">For Groq, Together AI, Ollama, LM Studio, a custom endpoint, or a model ID that is not in the list.</p>'
+      + '<div class="fields"><label class="field"><span>Provider</span><select id="aiOwnProv">' + NL.keySlots.map(s => '<option value="' + s.id + '"' + (s.id === a.provider ? ' selected' : '') + '>' + esc(s.name) + '</option>').join('') + '</select></label>'
+      + '<label class="field"><span>Model ID</span><input type="text" id="aiOwnModel" autocomplete="off" value="' + esc(a.provider !== 'auto' ? a.model : '') + '" placeholder="for example llama-3.3-70b-versatile"></label></div><button class="btn sm" id="aiOwnUse">Use this model</button></details>',
+      [{ id: 'keys', label: 'API keys' }, { id: 'test', label: 'Test model' }, { id: 'close', label: 'Done', primary: true }]);
+    const m = lastModal(); let models = [];
+    const sync = () => { m.querySelector('#aiRoute').innerHTML = routeLine(); $$('[data-model]', m).forEach(b => b.setAttribute('aria-pressed', String(state.ai.provider === 'auto' && state.ai.model === b.dataset.model))); };
+    const draw = () => { m.querySelector('#aiModels').innerHTML = modelRows(NL.models.search(models, f.q, f.free)); };
+    const info = d => {
+      const from = d.source === 'live' ? ', just updated from OpenRouter' : d.source === 'cache' ? ', saved on this device ' + new Date(d.savedAt).toLocaleString() : d.source === 'bundled' ? ', bundled copy from ' + d.savedAt : '';
+      m.querySelector('#aiListInfo').textContent = d.models.length + ' models' + from + '.' + (d.error && d.source !== 'live' ? ' OpenRouter could not be reached just now.' : '');
+    };
+    const fill = async refresh => { const d = await NL.models.load({ refresh }); models = d.models; info(d); draw(); sync(); };
+    const pick = (provider, model) => { state.ai = Object.assign({}, state.ai, { provider, model }); save(); sync(); };
+    m.addEventListener('click', e => {
+      const b = e.target.closest('[data-model]');
+      if (b) { pick('auto', b.dataset.model); return; }
+      if (e.target.id === 'aiRefresh') { e.target.disabled = true; fill(true).catch(x => toast(x.message, true)).finally(() => { e.target.disabled = false; }); }
+      if (e.target.id === 'aiOwnUse') { const v = m.querySelector('#aiOwnModel').value.trim(); if (!v) { toast('Type the model ID first.', true); return; } pick(m.querySelector('#aiOwnProv').value, v); }
+      if (e.target.id === 'aiKeysLink') { e.preventDefault(); m.closest('.scrim')._close('keys'); }
+    });
+    m.addEventListener('input', e => { if (e.target.id === 'aiFind') { f.q = e.target.value; draw(); } });
+    m.addEventListener('change', e => {
+      if (e.target.id === 'aiFree') { f.free = e.target.checked; draw(); }
+      if (e.target.id === 'aiVia') { state.ai.via = e.target.checked ? 'openrouter' : ''; save(); sync(); }
+    });
+    fill(false).catch(e => toast(e.message, true));
+    const r = await p;
+    renderStage();
+    if (r.id === 'keys') openKeysPanel();
+    if (r.id === 'test') testModel();
+  }
+  async function testModel() {
+    const r = await NL.ai.route(state.ai);
+    if (!r.ok) { toast(r.reason, true); return; }
+    try { const t = await NL.ai.call(r, 'Reply with the single word OK.'); toast('The model replied, ' + r.label + ': ' + String(t).trim().slice(0, 60)); }
+    catch (e) { toast(e.message, true); }
+  }
+
+  /* ---------------- API keys: one slot per provider, plus Kit. Stored only in the encrypted vault ---------------- */
+  const KIT_KEYS_URL = 'https://app.kit.com/account_settings/developer_settings';
+  const KEY_NOTE = 'Keys never leave this device except in requests to that provider.';
+  function keyStatus(id) {
+    const e = NL.keys.get(id) || {}, slot = NL.keySlot(id);
+    if (e.key) return '<span class="badge ok">Saved on this device ' + esc(NL.keys.mask(e.key)) + '</span>';
+    if (slot && slot.optional) return '<span class="badge info">Not set (optional)</span>';
+    return '<span class="badge no">Not set</span>';
+  }
+  const keyInput = (label, ph) => '<div class="keyrow"><input type="password" autocomplete="off" spellcheck="false" data-keyin aria-label="' + esc(label) + '" placeholder="' + esc(ph) + '"><button type="button" class="btn sm" data-key="show" aria-pressed="false">Show</button></div>';
+  function keyCardInner(id) {
+    const e = NL.keys.get(id) || {}, ph = e.key ? 'Paste a new key to replace the saved one' : '';
+    if (id === 'kit') {
+      return '<h2>Kit API key (formerly ConvertKit)</h2><p class="hint">Lets this app add readers with confirmed permission and create broadcasts in your Kit account.</p>'
+        + '<p class="small">Where to find it: in Kit, open Settings &gt; Developer &gt; V4 Keys and create a V4 key. <a href="' + KIT_KEYS_URL + '" target="_blank" rel="noopener noreferrer">Open Kit developer settings</a></p>'
+        + '<div class="keyhead">' + keyStatus('kit') + (e.key && e.account ? '<span class="small">Kit account: <b>' + esc(e.account) + '</b></span>' : '') + '</div>'
+        + keyInput('Kit V4 API key', ph || 'kit_...')
+        + '<div class="row"><button type="button" class="btn sm pri" data-key="save">Save key</button><button type="button" class="btn sm" data-key="test">Test connection</button><button type="button" class="btn sm ghost" data-key="remove"' + (e.key ? '' : ' disabled') + '>Remove key</button></div>'
+        + '<p class="small keymsg" aria-live="polite"></p><p class="small muted">' + KEY_NOTE + '</p>';
+    }
+    const s = NL.keySlot(id);
+    return '<div class="keyhead"><h3>' + esc(s.name) + '</h3>' + keyStatus(id) + '</div>' + (s.note ? '<p class="small muted">' + esc(s.note) + '</p>' : '')
+      + (s.local || s.custom ? '<label class="field"><span>Base URL</span><input type="url" data-keybase autocomplete="off" value="' + esc(e.base || s.base) + '" placeholder="https://example.com/v1"></label>' : '')
+      + keyInput(s.name + ' API key', ph || (s.optional ? 'Optional API key or token' : 'Paste your API key'))
+      + '<div class="row"><button type="button" class="btn sm pri" data-key="save">Save</button><button type="button" class="btn sm" data-key="test">Test</button><button type="button" class="btn sm ghost" data-key="remove"' + (e.key || e.base ? '' : ' disabled') + '>Remove</button></div>'
+      + '<p class="small keymsg" aria-live="polite"></p>';
+  }
+  const keyCard = (id, cls, domId) => '<section class="' + cls + '" data-slot="' + id + '"' + (domId ? ' id="' + domId + '"' : '') + '>' + keyCardInner(id) + '</section>';
+  /* Redraws every card for this slot (the panel and stage 6) and shows a message on them. */
+  function keyDone(id, text, bad) {
+    $$('[data-slot="' + id + '"]').forEach(c => {
+      c.innerHTML = keyCardInner(id);
+      const msg = c.querySelector('.keymsg'); if (msg) { msg.textContent = text; msg.classList.toggle('bad', !!bad); }
+    });
+  }
+  document.addEventListener('click', async e => {
+    const b = e.target.closest && e.target.closest('[data-key]'), card = b && b.closest('[data-slot]');
+    if (!card) return;
+    e.preventDefault();
+    const id = card.dataset.slot, slot = NL.keySlot(id), input = card.querySelector('[data-keyin]'), baseIn = card.querySelector('[data-keybase]');
+    const typed = input ? input.value.trim() : '', base = baseIn ? baseIn.value.trim() : '';
+    const say = (text, bad) => { const msg = card.querySelector('.keymsg'); if (msg) { msg.textContent = text; msg.classList.toggle('bad', !!bad); } };
+    if (b.dataset.key === 'show') {
+      const show = input.type === 'password'; input.type = show ? 'text' : 'password';
+      b.textContent = show ? 'Hide' : 'Show'; b.setAttribute('aria-pressed', String(show)); return;
+    }
+    try {
+      if (b.dataset.key === 'save') {
+        const patch = {};
+        if (typed) patch.key = typed;
+        if (baseIn) {
+          if (base && !/^https?:\/\/[^\s/]+/.test(base)) { say('The base URL must start with http:// or https://.', true); return; }
+          patch.base = base === slot.base ? '' : base;
+        }
+        if (!typed && !(baseIn && (slot.optional || slot.custom))) { say('Paste a key first.', true); if (input) input.focus(); return; }
+        if (id === 'kit') patch.account = '';
+        b.disabled = true;
+        await NL.keys.set(id, patch);
+        keyDone(id, typed ? 'Saved on this device.' : 'Address saved on this device.');
+      } else if (b.dataset.key === 'test') {
+        const saved = NL.keys.get(id) || {}, entry = { key: typed || saved.key || '', base: base || saved.base || '' };
+        if (!entry.key && !(slot && slot.optional)) { say('Paste a key or save one first.', true); return; }
+        b.disabled = true; say('Testing...');
+        const r = await NL.keys.test(id, entry);
+        if (id === 'kit') {
+          const text = 'Connected to Kit' + (r.account ? ' account: ' + r.account : '') + '.' + (typed && typed !== saved.key ? ' Select Save key to keep this key.' : '');
+          if (!typed || typed === saved.key) { await NL.keys.set('kit', { account: r.account || '' }); keyDone('kit', text); } else { say(text); b.disabled = false; }
+        } else { say('Works. ' + r.info + '.' + (typed && typed !== saved.key ? ' Select Save to keep this key.' : '')); b.disabled = false; }
+      } else if (b.dataset.key === 'remove') {
+        b.disabled = true;
+        await NL.keys.remove(id);
+        keyDone(id, 'Removed from this device.');
+      }
+    } catch (x) { say(x.message, true); b.disabled = false; }
   });
+  async function openKeysPanel() {
+    try { await NL.keys.load(); } catch (e) { toast(e.message, true); return; }
+    await modal('API keys', '<p class="small muted">AI in this app runs only on API keys, billed by each provider to your own account, never on a chat subscription or plan. Pick a model in AI settings: it goes direct to its vendor when you have saved that vendor\'s key, otherwise through OpenRouter.</p>'
+      + '<p class="small" style="margin-top:8px"><b>' + KEY_NOTE + '</b> They are encrypted with your PIN in your own folder here, and are never put in drafts, the library, project files, backups, webhooks or hand-off files.</p>'
+      + '<div class="keys">' + keyCard('kit', 'keycard kitcard') + NL.keySlots.map(s => keyCard(s.id, 'keycard')).join('') + '</div>',
+    [{ id: 'close', label: 'Done', primary: true }]);
+    renderStage();
+  }
 
   /* ---------------- Actions ---------------- */
   const A = {
@@ -633,7 +758,8 @@
       save(); renderStage(); toast(l.name + ' look applied to your newsletter');
     },
     install: async () => { if (deferredPrompt) { deferredPrompt.prompt(); await deferredPrompt.userChoice; deferredPrompt = null; $('#installBtn').hidden = true; } },
-    openAi: (el, e) => { e.preventDefault(); openAiSettings(); },
+    openAi: (el, e) => { if (e && e.preventDefault) e.preventDefault(); openAiSettings(); },
+    openKeys: (el, e) => { if (e && e.preventDefault) e.preventDefault(); return openKeysPanel(); },
     openProject: async () => {
       const r = await modal('Project', '<p class="small muted">Changes save by themselves, encrypted on this device. Stage files and backups are encrypted with your PIN. The project file is plain JSON that anyone can open, and it includes your email list.</p>',
         [{ id: 'stages', label: 'Save stage JSON files' }, { id: 'json', label: 'Save project file' }, { id: 'open', label: 'Open a file' }, { id: 'sample', label: 'Load sample' }, { id: 'blank', label: 'New blank newsletter' }, { id: 'close', label: 'Close', primary: true }]);
@@ -703,12 +829,6 @@
     },
     addSocial: () => { state.social.push({ label: '', url: 'https://' }); save(); renderStage(); },
     removeSocial: el => { state.social.splice(+el.dataset.i, 1); save(); renderStage(); },
-    kitTest: async el => {
-      el.disabled = true;
-      try { const r = await NL.kit.get(state.kit, '/account'); const a = r.account || r.user || {}; kitLog.unshift('Connected to Kit' + (a.name ? ' as ' + a.name : '') + (r.user && r.user.email ? ' (' + r.user.email + ')' : '') + '.'); toast('Kit connection works'); }
-      catch (e) { kitLog.unshift(e.message); toast(e.message, true); }
-      renderStage();
-    },
     kitTags: async el => {
       el.disabled = true;
       try {
@@ -789,9 +909,10 @@
     copyText: () => copy(NL.toText(state), 'Plain text'),
     dlHtml: () => download(slug(state.meta.name) + '-issue-' + state.meta.issue + '.html', 'text/html', finalHtml()),
     dlMd: () => download(slug(state.meta.name) + '-issue-' + state.meta.issue + '.md', 'text/markdown', NL.toMarkdown(state)),
-    dlJson: () => { const c = JSON.parse(JSON.stringify(state)); c.kit.apiKey = ''; c.ai.apiKey = ''; download(slug(state.meta.name) + '-project.json', 'application/json', JSON.stringify(c, null, 2)); },
-    copyBrief: () => copy(NL.ai.agentBrief(state, finalHtml()), 'Hand-off brief'),
-    dlBrief: () => download(slug(state.meta.name) + '-issue-' + state.meta.issue + '-brief.md', 'text/markdown', NL.ai.agentBrief(state, finalHtml())),
+    dlJson: () => { const c = NL.keys.scrub(JSON.parse(JSON.stringify(state))); download(slug(state.meta.name) + '-project.json', 'application/json', JSON.stringify(c, null, 2)); },
+    dlBrief: () => download(slug(state.meta.name) + '-issue-' + state.meta.issue + '-handoff.md', 'text/markdown', NL.ai.agentBrief(state, finalHtml())),
+    dlHandoff: () => download(slug(state.meta.name) + '-issue-' + state.meta.issue + '-handoff.json', 'application/json', JSON.stringify(NL.ai.handoff(state, finalHtml()), null, 2)),
+    copyHandoff: () => copy(JSON.stringify(NL.ai.handoff(state, finalHtml()), null, 2), 'Hand-off JSON'),
     copyPayload: () => copy(JSON.stringify(NL.webhookPayload(state, finalHtml()), null, 2), 'JSON payload'),
     copyEmails: () => copy(NL.lists.sendable(state).map(s => s.email).join(', '), 'Addresses'),
     mailto: () => {
@@ -1037,8 +1158,11 @@
       if (fresh) { try { await NL.library.save(saved, 'Draft before starting fresh'); toast('Your earlier draft is in the library'); } catch (e) { fresh = false; toast('Kept your draft open, because it could not be saved to the library.', true); } }
       if (fresh) { const n = NL.sampleState(); n.ai = saved.ai; n.kit = saved.kit; n.suppress = saved.suppress; state = n; } else { const at = location.hash ? state.stage : saved.stage; state = saved; state.stage = at || 1; }
     }
-    /* A provider that no longer exists (such as the old built-in Claude) falls back to copy and paste. */
-    if (!NL.aiProviders.some(p => p.id === state.ai.provider)) state.ai.provider = 'manual';
+    /* Keys saved by older versions move into the encrypted key store. A provider that is not an API-key route
+       (copy and paste, Chrome's built-in model, the old built-in Claude) is cleared, so a model must be picked again. */
+    await NL.keys.load();
+    if (await NL.keys.absorb(state)) toast('Your saved API keys were moved into the encrypted key store.');
+    state.ai = NL.ai.normalize(state.ai);
     booted = true;
     undoStack.length = 0;
     renderStage(); renderRail(); snapshot(); save();

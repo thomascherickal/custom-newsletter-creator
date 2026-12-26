@@ -6,15 +6,16 @@ NL.backup = (function () {
   const KIND = 'cnc-backup';
   async function make(state) {
     const library = [];
-    for (const e of await NL.library.list()) { const s = await NL.library.load(e.id); if (s) library.push({ entry: e, state: s }); }
-    return NL.vault.seal({ kind: KIND, version: 1, draft: NL.persist.withoutKeys(state), library, ideas: await NL.ideas.list() });
+    for (const e of await NL.library.list()) { const s = await NL.library.load(e.id); if (s) library.push({ entry: e, state: NL.keys.scrub(NL.persist.withoutKeys(s)) }); }
+    /* API keys stay in the key store on this device: they are never part of a backup. */
+    return NL.vault.seal({ kind: KIND, version: 1, draft: NL.keys.scrub(NL.persist.withoutKeys(state)), library, ideas: await NL.ideas.list() });
   }
   const is = v => !!v && v.kind === KIND;
   /* Adds what is missing here. Nothing already on this device is replaced or removed. */
   async function merge(data) {
     const have = await NL.library.list(), ids = new Set(have.map(x => x.id)); let added = 0;
     const fresh = data.library.filter(x => !ids.has(x.entry.id));
-    for (const x of fresh) { await NL.vault.writeJSON('library/' + x.entry.id + '.json', x.state); added++; }
+    for (const x of fresh) { await NL.vault.writeJSON('library/' + x.entry.id + '.json', NL.keys.scrub(x.state)); added++; }
     if (fresh.length) await NL.vault.writeJSON('library.json', have.concat(fresh.map(x => x.entry)).sort((a, b) => b.savedAt.localeCompare(a.savedAt)));
     const ideas = await NL.ideas.list(), known = new Set(ideas.map(x => x.id)), more = data.ideas.filter(x => !known.has(x.id));
     if (more.length) await NL.ideas.write(ideas.concat(more));

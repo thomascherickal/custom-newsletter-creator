@@ -575,8 +575,8 @@ main { padding-bottom: calc(120px + env(safe-area-inset-bottom)); }
   :root[data-look=professional] .card { border-top: 1px solid var(--glass-edge); }
 }
 
-/* ---------- Aurora and transparency ----------
-   Soft orbs drift behind the panes so the glass visibly blurs something. They use only the theme's own
+/* ---------- Orbs and transparency ----------
+   Soft still orbs sit behind the panes so the glass visibly blurs something. They use only the theme's own
    gradient stops, which the contrast tests already cover. */
 body::after { content: ''; position: fixed; inset: -12vmax; z-index: -1; pointer-events: none;
   background:
@@ -584,9 +584,7 @@ body::after { content: ''; position: fixed; inset: -12vmax; z-index: -1; pointer
     radial-gradient(circle 17vmax at 76% 24%, var(--g3) 0, var(--g3) 35%, transparent 100%),
     radial-gradient(circle 23vmax at 66% 80%, var(--g1) 0, var(--g1) 35%, transparent 100%),
     radial-gradient(circle 14vmax at 18% 82%, var(--g4) 0, var(--g4) 35%, transparent 100%);
-  animation: aurora 28s ease-in-out infinite alternate; }
-@keyframes aurora { from { transform: translate3d(-3vmax, -2vmax, 0) scale(1); } to { transform: translate3d(3vmax, 3vmax, 0) scale(1.08); } }
-@media (prefers-reduced-motion: reduce) { body::after { animation: none; } }
+  }
 
 @supports (background: color-mix(in srgb, red 50%, transparent)) {
   [data-look] {

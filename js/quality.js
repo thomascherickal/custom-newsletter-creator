@@ -54,12 +54,36 @@ NL.quality = (function () {
     ].filter(Boolean).map(([subject, preheader]) => ({ subject: subject.slice(0, 150), preheader: String(preheader || '').slice(0, 200) }))
       .filter((o, i, a) => a.findIndex(x => x.subject === o.subject) === i);
   }
-  return { review, subjects, readingEase };
+  /* Accessibility checks: things screen-reader and low-vision readers trip over. Advice only, no points. */
+  const VAGUE = /^(click here|here|read more|more|learn more|link|this|go|details|continue)$/i;
+  function access(state) {
+    const inc = included(state), out = [], subs = [].concat(...inc.map(x => x.subs));
+    const sp = NL.sponsorFor(state);
+    const imgs = [state.hero, state.logo].concat(inc.map(x => x.t.image), subs.map(x => x.image), sp ? [sp.logo, sp.productImage] : []).filter(i => i && i.src);
+    const noAlt = imgs.filter(i => !String(i.alt || '').trim()).length;
+    if (noAlt) out.push(noAlt + (noAlt === 1 ? ' image has' : ' images have') + ' no alt text. Screen readers will skip it or read the file name.');
+    const labels = subs.filter(x => x.link).map(x => String(x.linkLabel || 'Read more').trim());
+    subs.forEach(x => String(x.body || '').replace(/\[([^\]]+)\]\(https?:[^)]+\)/g, (m, t) => labels.push(t.trim())));
+    const vague = {}; labels.filter(l => VAGUE.test(l)).forEach(l => { const k = l.toLowerCase(); vague[k] = (vague[k] || 0) + 1; });
+    Object.keys(vague).forEach(k => { if (/^(click here|here|link|this|go)$/.test(k) || vague[k] > 1) out.push(vague[k] + (vague[k] === 1 ? ' link says' : ' links say') + ' "' + k + '". Name what each link opens, for example "Read the full report".'); });
+    const shout = inc.map(x => x.t.title).concat(subs.map(x => x.title)).filter(t => /[A-Z]/.test(t || '') && t.length > 4 && t === t.toUpperCase());
+    if (shout.length) out.push('"' + shout[0] + '"' + (shout.length > 1 ? ' and ' + (shout.length - 1) + ' more headings are' : ' is') + ' in capitals. Some screen readers spell capitals out letter by letter.');
+    if ((Number(state.style.baseSize) || 16) < 14) out.push('Body text is under 14px. Phones may shrink it further, so 15 or 16px reads better.');
+    if ((Number(state.style.lineHeight) || 1.6) < 1.4) out.push('Line spacing under 1.4 makes long paragraphs hard to follow.');
+    if (inc.length > 1 && state.layout !== 'letter' && state.style.showToc === false) out.push('With several topics, the "In this issue" list helps readers jump ahead. Turn it on in stage 5.');
+    return out;
+  }
+  return { review, subjects, readingEase, access };
 })();
 
 NL.ui = NL.ui || {};
 NL.ui.scoreCard = function (state) {
   const r = NL.quality.review(state), todo = r.items.filter(x => !x.ok).sort((a, b) => b.points - a.points), ok = r.items.filter(x => x.ok);
   return '<h2>Issue score</h2><p class="hint">Rules of thumb for a clear email, checked on this device. A guide, not a forecast of opens.</p><div class="score"><b>' + r.score + '</b><div class="meter" role="img" aria-label="' + r.score + ' out of 100"><i style="width:' + r.score + '%"></i></div></div>'
-    + '<ul class="checklist">' + todo.map(x => '<li class="warn">' + NL.esc(x.text) + '</li>').join('') + ok.map(x => '<li>' + NL.esc(x.text) + '</li>').join('') + '</ul>';
+    + '<ul class="checklist">' + todo.map(x => '<li class="warn">' + NL.esc(x.text) + '</li>').join('') + ok.map(x => '<li>' + NL.esc(x.text) + '</li>').join('') + '</ul>'
+    + NL.ui.accessCard(state);
+};
+NL.ui.accessCard = function (state) {
+  const a = NL.quality.access(state);
+  return '<h3 style="margin:14px 0 6px">Accessibility</h3><ul class="checklist" id="accessList">' + (a.length ? a.map(x => '<li class="warn">' + NL.esc(x) + '</li>').join('') : '<li>No accessibility problems found: images are described, links are named and text is a readable size.</li>') + '</ul>';
 };

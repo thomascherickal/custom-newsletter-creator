@@ -45,7 +45,17 @@ NL.ui = NL.ui || {};
 NL.ui.plannerCard = function (state) {
   const list = NL.planner.dates(state, 6);
   return '<section class="card" style="margin-top:16px"><div class="row"><div><h2>Upcoming issues</h2><p class="hint" style="margin:4px 0 0">Worked out from the issue date in stage 1 and the frequency above.</p></div><span class="spacer"></span><button class="btn" data-act="planIcs">Add to my calendar (.ics)</button></div>'
-    + '<ul class="items">' + list.map(x => '<li><div><b>Issue ' + x.issue + '</b><br><small>' + NL.esc(NL.fmtDate(x.date)) + '</small></div>' + (x.sponsor ? '<span class="badge info">' + NL.esc(x.sponsor) + '</span>' : '') + '</li>').join('') + '</ul></section>';
+    + '<ul class="items">' + list.map(x => '<li><div><b>Issue ' + NL.esc(x.issue) + '</b><br><small>' + NL.esc(NL.fmtDate(x.date)) + '</small></div>' + (x.sponsor ? '<span class="badge info">' + NL.esc(x.sponsor) + '</span>' : '') + '</li>').join('') + '</ul>'
+    + NL.ui.utmFields(state) + '</section>';
+};
+/* Link tracking: UTM tags on every web link in the issue, so analytics tools show which clicks came from it. */
+NL.ui.utmFields = function (state) {
+  const u = (state.delivery && state.delivery.utm) || {}, m = state.meta, esc = NL.esc;
+  return '<h3 style="margin:14px 0 6px;font-size:16px">Link tracking</h3>'
+    + '<label class="check"><input type="checkbox" data-bind="delivery.utm.on" data-type="bool"' + (u.on ? ' checked' : '') + '><span class="small">Add UTM tags to the links in each issue, so Google Analytics, Plausible and similar tools show the clicks it brings. Unsubscribe and web-version links are left as they are.</span></label>'
+    + '<div class="fields" style="margin-top:8px"><label class="field"><span>Source</span><input type="text" data-bind="delivery.utm.source" value="' + esc(u.source || 'newsletter') + '"></label>'
+    + '<label class="field"><span>Medium</span><input type="text" data-bind="delivery.utm.medium" value="' + esc(u.medium || 'email') + '"></label>'
+    + '<label class="field"><span>Campaign (empty means name and issue number)</span><input type="text" data-bind="delivery.utm.campaign" value="' + esc(u.campaign || '') + '" placeholder="' + esc(NL.slug(m.name) + '-issue-' + (m.issue || 1)) + '"></label></div>';
 };
 NL.ext.push(function (ctx) {
   ctx.A.planIcs = () => ctx.download(NL.slug(ctx.state.meta.name) + '-issues.ics', 'text/calendar', NL.planner.ics(ctx.state, NL.planner.dates(ctx.state, 12)));

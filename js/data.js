@@ -132,10 +132,18 @@ NL.slug = s => String(s || 'newsletter').toLowerCase().replace(/[^a-z0-9]+/g, '-
 
 NL.uid = function () { return Math.random().toString(36).slice(2, 9); };
 
+/* The calendar date on the user's own clock, as YYYY-MM-DD. toISOString() gives the UTC date, which is
+   a day behind in India before 05:30 and a day off for anyone far from UTC, so it is never used for dates. */
+NL.localDate = function (d) {
+  d = d || new Date();
+  const pad = n => String(n).padStart(2, '0');
+  return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+};
+
 /* Sample issue so the app opens mid-use. Evergreen how-to content, not news. */
 NL.sampleState = function () {
   const u = NL.uid;
-  const today = new Date().toISOString().slice(0, 10);
+  const today = NL.localDate();
   return {
     version: 1,
     stage: 1,
@@ -189,7 +197,7 @@ NL.sampleState = function () {
     sponsors: NL.sampleSponsors(),
     sponsorCfg: { placement: 'middle', look: 'card', label: 'Today\'s sponsor', disclose: true, showSocial: true, showLinks: true },
     suppress: [],
-    delivery: { method: 'kit', frequency: 'weekly', sendAt: '', consent: false },
+    delivery: { method: 'kit', frequency: 'weekly', sendAt: '', consent: false, utm: { on: false, source: 'newsletter', medium: 'email', campaign: '' } },
     subscribers: [
       { email: 'reader.one@example.com', first_name: 'Asha', consent: 'confirmed', source: 'Website signup form', consentDate: today },
       { email: 'reader.two@example.com', first_name: 'Ben', consent: 'confirmed', source: 'Website signup form', consentDate: today },

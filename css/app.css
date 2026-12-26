@@ -627,3 +627,21 @@ body::after { content: ''; position: fixed; inset: -12vmax; z-index: -1; pointer
     mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); opacity: .75; }
   .card.controls::after { content: none; }
 }
+
+/* ---------- Dialogs: gradient panes, as clear as the rest ----------
+   The layer behind a dialog paints the theme gradient, so page text never shows through a 90% transparent dialog
+   and the colours under its text are the ones the contrast tests cover. */
+@supports (background: color-mix(in srgb, red 50%, transparent)) {
+  @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    @media not (prefers-reduced-transparency: reduce) {
+      [data-look] .scrim, :root[data-theme=dark] .scrim { background: var(--backdrop), var(--bg); }
+      :root[data-look=techno] .scrim { background-size: 32px 32px, 32px 32px, auto, auto, auto; }
+      [data-look] .modal {
+        background:
+          linear-gradient(var(--glass-fill), var(--glass-fill)),
+          linear-gradient(135deg, color-mix(in srgb, var(--g1) 45%, transparent), color-mix(in srgb, var(--g2) 45%, transparent) 35%, color-mix(in srgb, var(--g3) 45%, transparent) 70%, color-mix(in srgb, var(--g4) 45%, transparent));
+        border: 1.5px solid var(--glass-edge);
+      }
+    }
+  }
+}

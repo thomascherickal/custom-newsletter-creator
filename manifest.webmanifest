@@ -5,11 +5,14 @@
   "id": "./",
   "start_url": "./#stage-1",
   "scope": "./",
+  "lang": "en",
+  "dir": "ltr",
   "display": "standalone",
   "orientation": "any",
   "background_color": "#000000",
   "theme_color": "#000000",
   "categories": ["productivity", "business"],
+  "prefer_related_applications": false,
   "icons": [
     { "src": "icons/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
     { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
@@ -18,7 +21,9 @@
   ],
   "share_target": { "action": "./", "method": "GET", "params": { "title": "title", "text": "text", "url": "url" } },
   "shortcuts": [
-    { "name": "Live preview", "url": "./#stage-5" },
-    { "name": "Finalize and ship", "url": "./#stage-6" }
+    { "name": "Topics and theme", "short_name": "Topics", "description": "Pick topics, the look and images", "url": "./#stage-1", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" }] },
+    { "name": "Email list", "short_name": "List", "description": "Import readers and track permission", "url": "./#stage-3", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" }] },
+    { "name": "Live preview", "short_name": "Preview", "description": "See the issue as readers will", "url": "./#stage-5", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" }] },
+    { "name": "Finalize and ship", "short_name": "Ship", "description": "Pre-flight checks, then send", "url": "./#stage-6", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" }] }
   ]
 }

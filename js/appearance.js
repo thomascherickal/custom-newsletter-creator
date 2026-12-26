@@ -91,7 +91,7 @@ NL.applyAppColors = function (colors, theme) {
   const bg = mix(theme === 'light' ? colors.lightBg || '#e4e5e9' : colors.darkBg || black, black, 0);
   const light = NL.contrast(bg, black) > NL.contrast(bg, white), pole = light ? black : white;
   /* On a mid-grey even white text only just reads, so pull the panels back toward the background until it does. */
-  const lift = t => { while (t > 0.002 && NL.contrast(mix(bg, white, t), pole) < 4.5) t *= 0.8; return mix(bg, white, t > 0.002 ? t : 0); };
+  const lift = t => { while (NL.contrast(mix(bg, white, t), pole) < 4.5) t *= 0.8; return mix(bg, white, t); };
   const panel = lift(light ? 0.55 : 0.035), panel2 = lift(light ? 0.25 : 0.07), line = mix(bg, pole, light ? 0.13 : 0.14);
   const fit = (c, min) => NL.fitColor(c, [bg, panel, panel2], pole, min), text = c => fit(c, 4.5);
   /* On a light theme bright accents start a good step darker, as they always have. */

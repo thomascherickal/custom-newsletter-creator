@@ -695,3 +695,7 @@ html { scroll-padding-top: calc(var(--top-h, 200px) + 12px); }
     }
   }
 }
+
+/* ---------- Logos keep their own shape: never rounded off or cropped ---------- */
+:is(.brand, .auth-brand, .credit) img { object-fit: contain; border-radius: 0; box-shadow: none; }
+:root[data-look] .slot-pic.logo-pic img { object-fit: contain; border-radius: 0; }

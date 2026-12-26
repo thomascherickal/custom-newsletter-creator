@@ -141,7 +141,7 @@ NL.render = function (state, opts) {
   const readTime = Math.max(1, Math.round(NL.wordCount(state) / 230));
   const metaLine = st.showMeta !== false ? [m.issue ? 'Issue ' + esc(m.issue) : '', m.date ? esc(NL.fmtDate(m.date)) : '', m.author ? esc(m.author) : '', st.showReadTime !== false ? readTime + ' min read' : ''].filter(Boolean).join(' &middot; ') : '';
   const lg = state.logo, hasLogo = !!(lg && lg.src), LS = Number(st.logoSize) || 96, place = st.logoPlace || 'above';
-  const logoImg = hasLogo ? '<img src="' + esc(src(lg.src)) + '" alt="' + esc(lg.alt || m.name) + '" width="' + LS + '" style="display:' + (place === 'beside' ? 'block' : 'inline-block') + ';width:' + LS + 'px;max-width:100%;height:auto;border:0;border-radius:' + Math.min(R, 12) + 'px;">' : '';
+  const logoImg = hasLogo ? '<img src="' + esc(src(lg.src)) + '" alt="' + esc(lg.alt || m.name) + '" width="' + LS + '" style="display:' + (place === 'beside' ? 'block' : 'inline-block') + ';width:auto;height:auto;max-width:' + LS + 'px;max-height:' + LS + 'px;border:0;">' : '';
   const onBand = layout === 'spotlight' || st.mastheadStyle === 'band';
   const tc = onBand ? c.onAccent : c.text, mc = onBand ? c.onAccent : c.muted, tcls = onBand ? 'x-acb' : 'x-tx', mcls = onBand ? 'x-acb' : 'x-mu';
   const nameSize = Math.round(base * (layout === 'letter' ? 1.8 : 2.4));
@@ -415,7 +415,7 @@ NL.sponsorBlock = function (sp, state, k) {
   const label = '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 12px;"><tr>'
     + '<td class="x-mu" style="font-family:' + bf + ';font-size:12px;font-weight:700;color:' + c.muted + ';">' + esc(cfg.label || 'Today\'s sponsor') + '</td>'
     + (cfg.disclose !== false ? '<td align="right" class="x-mu" style="font-family:' + bf + ';font-size:12px;color:' + c.muted + ';">Sponsored</td>' : '') + '</tr></table>';
-  const logo = showImg && sp.logo && sp.logo.src ? '<img src="' + esc(src(sp.logo.src)) + '" alt="' + esc(sp.logo.alt || sp.name + ' logo') + '" width="44" style="display:block;width:44px;height:auto;border-radius:8px;border:0;">' : '';
+  const logo = showImg && sp.logo && sp.logo.src ? '<img src="' + esc(src(sp.logo.src)) + '" alt="' + esc(sp.logo.alt || sp.name + ' logo') + '" width="44" style="display:block;width:auto;height:auto;max-width:88px;max-height:44px;border:0;">' : '';
   const brand = '<table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 0 12px;"><tr>' + (logo ? '<td valign="middle" style="padding-right:12px;">' + logo + '</td>' : '')
     + '<td valign="middle"><div class="x-tx" style="font-family:' + hf + ';font-size:' + (base + 2) + 'px;font-weight:700;color:' + c.text + ';line-height:1.2;">' + esc(sp.name) + '</div>'
     + (sp.tagline ? '<div class="x-mu" style="font-family:' + bf + ';font-size:13px;color:' + c.muted + ';margin-top:2px;">' + esc(sp.tagline) + '</div>' : '') + '</td></tr></table>';

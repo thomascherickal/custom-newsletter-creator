@@ -169,3 +169,13 @@ NL.ext.push(function () {
   if (stage && window.MutationObserver) new MutationObserver(fold).observe(stage, { childList: true });
   fold();
 });
+
+/* The header's height changes with width and text size; sticky panels and in-page jumps follow it. */
+(function () {
+  const top = typeof document !== 'undefined' && document.querySelector('.top');
+  if (!top || typeof ResizeObserver !== 'function') return;
+  new ResizeObserver(() => {
+    const pinned = getComputedStyle(top).position === 'sticky';
+    document.documentElement.style.setProperty('--top-h', (pinned ? top.offsetHeight : 0) + 'px');
+  }).observe(top);
+})();

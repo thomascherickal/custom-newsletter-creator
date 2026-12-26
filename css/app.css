@@ -643,3 +643,55 @@ body::after { content: ''; position: fixed; inset: -12vmax; z-index: -1; pointer
     }
   }
 }
+
+/* ---------- Header: gradient glass pane with larger type ---------- */
+html { scroll-padding-top: calc(var(--top-h, 200px) + 12px); }
+[data-look] .bar { row-gap: 14px; column-gap: 20px; padding-top: 16px; padding-bottom: 14px; }
+[data-look] .brand { gap: 14px; }
+[data-look] .brand img { width: 56px; height: 56px; }
+[data-look] .brand b { font-size: clamp(23px, 2.6vw, 34px); letter-spacing: -.01em; }
+[data-look] .brand small { font-size: 15px; margin-top: 3px; }
+[data-look] .tools { gap: 9px; justify-content: flex-end; }
+[data-look] .tools .btn.sm { min-height: 42px; padding: 8px 16px; font-size: 15px; font-weight: 600; }
+[data-look] .rail { gap: 10px; padding-bottom: 14px; }
+[data-look] .rail button { min-height: 62px; padding: 10px 16px; gap: 12px; }
+[data-look] .rail button .n { width: 34px; height: 34px; font-size: 16px; }
+[data-look] .rail button .t { font-size: 16px; font-weight: 600; text-align: left; }
+[data-look] .rail button .t small { font-size: 13.5px; font-weight: 400; margin-top: 2px; }
+@media (min-width: 1081px) {
+  .controls { top: calc(var(--top-h, 200px) + 12px); max-height: calc(100vh - var(--top-h, 200px) - 90px); max-height: calc(100dvh - var(--top-h, 200px) - 90px); }
+  [data-look] .rail button { min-width: 190px; }
+  [data-look] .rail button .t small { line-height: 1.3; }
+}
+@media (max-width: 760px) {
+  [data-look] .bar { row-gap: 10px; padding-top: 10px; padding-bottom: 8px; }
+  [data-look] .brand img { width: 44px; height: 44px; }
+  [data-look] .brand b { font-size: 21px; }
+  [data-look] .tools { justify-content: flex-start; }
+  [data-look] .rail { gap: 8px; padding-bottom: 10px; }
+  [data-look] .rail button { min-height: 50px; padding: 7px 12px; }
+  [data-look] .rail button .n { width: 30px; height: 30px; font-size: 14px; }
+  [data-look] .rail button .t { font-size: 15px; }
+}
+@media (max-width: 480px) { [data-look] .rail button:not([aria-current=step]) { padding: 7px; } }
+/* a tall header must not stay pinned over a short screen */
+@media (max-height: 720px) { [data-look] .top { position: static; } }
+
+/* Same gradient and 90% transparent pane as the dialogs. The header paints the page backdrop under its glass,
+   so scrolled text never shows through it. */
+@supports (background: color-mix(in srgb, red 50%, transparent)) {
+  @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    @media not (prefers-reduced-transparency: reduce) {
+      :root[data-look] .top {
+        -webkit-backdrop-filter: none; backdrop-filter: none;
+        background:
+          linear-gradient(var(--glass-fill), var(--glass-fill)),
+          linear-gradient(135deg, color-mix(in srgb, var(--g1) 45%, transparent), color-mix(in srgb, var(--g2) 45%, transparent) 35%, color-mix(in srgb, var(--g3) 45%, transparent) 70%, color-mix(in srgb, var(--g4) 45%, transparent)),
+          var(--backdrop), var(--bg);
+        background-attachment: fixed;
+        border: 0; border-bottom: 1.5px solid var(--glass-edge);
+      }
+      :root[data-look=techno] .top { background-size: auto, auto, 32px 32px, 32px 32px, auto, auto, auto; }
+    }
+  }
+}
